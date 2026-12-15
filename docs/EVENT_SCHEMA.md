@@ -132,7 +132,7 @@ so readings are attached to location samples instead of being recorded as separa
 
 | Field | Type | Notes |
 |---|---|---|
-| `zone_id`, `zone_name` | | |
+| `zone_id`, `zone_name` | string | `zone_id` is the zone's lowercase UUID, shown in Settings → Geozones → zone → Zone ID |
 | `transition` | string | `enter` or `exit` |
 | `center_latitude`, `center_longitude`, `radius_m` | number | |
 | `previous_state` | string | |

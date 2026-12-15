@@ -281,6 +281,21 @@ public struct ZoneTransitionPayload: Codable, Sendable, Equatable {
     }
 }
 
+extension ZoneTransitionPayload {
+    /// Same as the synthesized encoding, except the zone id is lowercase like every other id on the wire.
+    /// Decoding accepts either case (events queued by older builds are uppercase).
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(zoneId.uuidString.lowercased(), forKey: .zoneId)
+        try c.encode(zoneName, forKey: .zoneName)
+        try c.encode(transition, forKey: .transition)
+        try c.encode(centerLatitude, forKey: .centerLatitude)
+        try c.encode(centerLongitude, forKey: .centerLongitude)
+        try c.encode(radiusM, forKey: .radiusM)
+        try c.encode(previousState, forKey: .previousState)
+    }
+}
+
 // MARK: - Motion
 
 public struct MotionActivityPayload: Codable, Sendable, Equatable {

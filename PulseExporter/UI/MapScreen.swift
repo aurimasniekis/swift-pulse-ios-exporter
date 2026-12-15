@@ -203,6 +203,17 @@ struct ZoneEditorView: View {
             }
             if !isNew {
                 Section {
+                    Text(zone.id.uuidString.lowercased())
+                        .font(.footnote.monospaced())
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("zone.id")
+                    Button("Copy zone ID") { UIPasteboard.general.string = zone.id.uuidString.lowercased() }
+                } header: {
+                    Text("Zone ID")
+                } footer: {
+                    Text("Sent as zone_id in zone.transition events; use it to match this zone on the server.")
+                }
+                Section {
                     Button("Delete zone", role: .destructive) {
                         Task {
                             await model.deleteZone(zone.id)

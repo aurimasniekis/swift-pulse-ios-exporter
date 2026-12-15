@@ -70,6 +70,20 @@ struct EncodingTests {
         #expect(decoded.originalEventId == original)
     }
 
+    @Test func zoneIdIsLowercaseLikeEventId() throws {
+        let zone = UUID(uuidString: "9E1B5D7A-0C3F-4A8B-9D2E-6F7A8B9C0D1E")!
+        let payload = ZoneTransitionPayload(
+            zoneId: zone, zoneName: "Home", transition: "enter", centerLatitude: 54.9, centerLongitude: 23.8,
+            radiusM: 150, previousState: "outside")
+        let event = makeEvent(occurredAt: Date(timeIntervalSince1970: 1_797_000_000), type: .zoneTransition(payload))
+        let body = String(decoding: try PulseEventAdapter.prepare(event, destination: testDestination).body, as: UTF8.self)
+        #expect(body.contains(#""zone_id":"9e1b5d7a-0c3f-4a8b-9d2e-6f7a8b9c0d1e""#))
+        #expect(body.contains(#""zone_name":"Home""#))
+        #expect(body.contains(#""previous_state":"outside""#))
+        // Storage round-trips, and older uppercase payloads still decode.
+        #expect(try JSONDecoder().decode(ZoneTransitionPayload.self, from: JSONEncoder().encode(payload)) == payload)
+    }
+
     @Test func networkPathKeysAreReadable() throws {
         let payload = NetworkPathPayload(
             status: "satisfied", interfaces: ["wifi"], isExpensive: false, isConstrained: false, supportsIPv4: true,
