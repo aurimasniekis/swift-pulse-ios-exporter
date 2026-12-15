@@ -254,27 +254,37 @@ extension AppModel {
                     thermalState: snapshot.thermal, networkStatus: networkPath?.status, lastLocation: lastLoc,
                     lastActivity: settings.motionEnabled ? lastAct : nil, pendingEvents: queue.pendingCount,
                     collectionEnabled: settings.collectionEnabled, uploadEnabled: !settings.uploadPaused)))
+        // Step summaries follow the heartbeat cadence, so they keep coming while background tracking keeps the
+        // app running (not only on foreground and background refresh).
+        await recordPedometerSummary()
     }
 
-    /// Pedometer summary since the previous summary (or the last hour), queried on foreground and background refresh.
+    /// Step summary for the interval since the previous summary ended (the first one covers the last hour; Core
+    /// Motion keeps 7 days). Made on foreground, background refresh and with each heartbeat; intervals never overlap
+    /// and the next one only advances once this event is safely recorded.
     func recordPedometerSummary() async {
-        guard settings.collectionEnabled, settings.pedometerEnabled else { return }
+        guard settings.collectionEnabled, settings.pedometerEnabled, !pedometerSummaryInFlight else { return }
+        pedometerSummaryInFlight = true
+        defer { pedometerSummaryInFlight = false }
         let key = "pedometer.lastEnd"
         let end = Date()
         let start = (UserDefaults.standard.object(forKey: key) as? Date).map { max($0, end.addingTimeInterval(-7 * 86400)) }
             ?? end.addingTimeInterval(-3600)
         guard end.timeIntervalSince(start) >= 300, let summary = await motion.pedometerSummary(from: start, to: end) else { return }
-        UserDefaults.standard.set(end, forKey: key)
         var unavailable: UnavailableReasons = [:]
         if summary.distanceM == nil { unavailable["distance_m"] = "not_available" }
         if summary.floorsAscended == nil { unavailable["floors"] = "not_available" }
-        await record(
+        let outcome = await record(
             .motionPedometer(
                 PedometerPayload(
                     intervalStart: start, intervalEnd: end, steps: summary.steps, distanceM: summary.distanceM,
                     floorsAscended: summary.floorsAscended, floorsDescended: summary.floorsDescended,
                     unavailable: unavailable.isEmpty ? nil : unavailable)),
             occurredAt: end)
+        switch outcome {
+        case .stored, .buffered: UserDefaults.standard.set(end, forKey: key)
+        case .refused: break  // keep the old start so these steps are included in the next summary
+        }
     }
 
     func recordWiFiIfEnabled() async {

@@ -33,6 +33,17 @@ final class LaunchUITests: XCTestCase {
         app.buttons["Events"].firstMatch.tap()  // iPad floating tab bar nests two matching buttons
         XCTAssertTrue(app.staticTexts["Counters"].waitForExistence(timeout: 5))
 
+        // Events are inspectable: open the newest recorded event and find its JSON body.
+        let row = app.buttons.matching(identifier: "event.row").firstMatch
+        if !row.waitForExistence(timeout: 5) { app.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let payload = app.staticTexts["event.payload"]
+        for _ in 0..<4 where !payload.exists { app.swipeUp() }
+        XCTAssertTrue(payload.waitForExistence(timeout: 5))
+        XCTAssertTrue(payload.label.contains("\"schema\" : \"pulse-ios-exporter/event\""))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
         app.buttons["Map"].firstMatch.tap()  // iPad floating tab bar nests two matching buttons
         XCTAssertTrue(app.buttons["map.zones"].waitForExistence(timeout: 5))
 

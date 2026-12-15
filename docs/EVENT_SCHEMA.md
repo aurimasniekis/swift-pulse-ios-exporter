@@ -160,7 +160,10 @@ stabilized stream.
 | `activities` | string[] | `stationary`, `walking`, `running`, `cycling`, `automotive`, `unknown` |
 | `confidence` | string | `low`, `medium` or `high` |
 
-**`motion.pedometer`**: a step summary since the previous summary.
+**`motion.pedometer`**: a step summary for `[interval_start, interval_end]`, which starts where the previous summary
+ended, so intervals neither overlap nor leave gaps (the first covers the last hour; Core Motion keeps 7 days, so at
+most 7 days are covered after a long pause). Summaries are made on foreground, background refresh and with each
+heartbeat, and only when at least 5 minutes have passed.
 
 | Field | Type | Notes |
 |---|---|---|

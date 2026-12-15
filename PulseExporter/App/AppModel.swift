@@ -14,11 +14,14 @@ struct TrailPoint: Identifiable, Equatable {
 }
 
 /// An event recorded during this session, for the Events tab.
+/// An event recorded during this app session, kept in memory (bounded) so it can still be inspected after it was
+/// delivered and removed from the queue.
 struct RecentEvent: Identifiable, Equatable {
-    var id: UUID
-    var type: EventType
-    var occurredAt: Date
-    var sequence: Int64
+    var event: TelemetryEvent
+    var id: UUID { event.id }
+    var type: EventType { event.type }
+    var occurredAt: Date { event.occurredAt }
+    var sequence: Int64 { event.sequence }
 }
 
 struct ConnectionTestResult: Equatable {
@@ -63,6 +66,7 @@ final class AppModel {
     @ObservationIgnored let location = LocationProvider()
     @ObservationIgnored let motion = MotionProvider()
     @ObservationIgnored let barometer = BarometerProvider()
+    @ObservationIgnored var pedometerSummaryInFlight = false
     @ObservationIgnored let device = DeviceStateProvider()
     @ObservationIgnored let network = NetworkPathProvider()
     @ObservationIgnored let zoneMonitor = GeozoneMonitor.shared
@@ -285,7 +289,7 @@ final class AppModel {
     }
 
     private func didStore(_ event: TelemetryEvent) async {
-        recentEvents.insert(RecentEvent(id: event.id, type: event.type, occurredAt: event.occurredAt, sequence: event.sequence), at: 0)
+        recentEvents.insert(RecentEvent(event: event), at: 0)
         if recentEvents.count > Self.recentEventsCapacity { recentEvents.removeLast(recentEvents.count - Self.recentEventsCapacity) }
         await worker?.wake(.newEvent)
         scheduleRefresh()

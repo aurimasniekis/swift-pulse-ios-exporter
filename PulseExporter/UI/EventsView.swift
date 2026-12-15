@@ -59,19 +59,27 @@ struct EventsView: View {
                 Text("No attempts yet.").foregroundStyle(.secondary)
             }
             ForEach(model.recentLog.prefix(30)) { entry in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text(entry.eventType ?? "—").font(.callout)
-                        Spacer()
-                        StatusBadge(text: entry.outcome.rawValue.replacingOccurrences(of: "_", with: " "), tone: tone(entry.outcome))
-                    }
-                    Text([entry.httpStatus.map { "HTTP \($0)" }, "\(entry.latencyMs) ms", entry.duplicate ? "duplicate" : nil, Format.age(entry.at)]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
-                    if let message = entry.message {
-                        Text(message).font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                    }
+                if let eventId = entry.eventId {
+                    NavigationLink { EventDetailView(eventId: eventId) } label: { logRow(entry) }
+                } else {
+                    logRow(entry)
                 }
+            }
+        }
+    }
+
+    private func logRow(_ entry: DeliveryLogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(entry.eventType ?? "—").font(.callout)
+                Spacer()
+                StatusBadge(text: entry.outcome.rawValue.replacingOccurrences(of: "_", with: " "), tone: tone(entry.outcome))
+            }
+            Text([entry.httpStatus.map { "HTTP \($0)" }, "\(entry.latencyMs) ms", entry.duplicate ? "duplicate" : nil, Format.age(entry.at)]
+                .compactMap { $0 }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(.secondary)
+            if let message = entry.message {
+                Text(message).font(.caption).foregroundStyle(.secondary).lineLimit(3)
             }
         }
     }
@@ -82,11 +90,16 @@ struct EventsView: View {
                 Text("Nothing recorded yet.").foregroundStyle(.secondary)
             }
             ForEach(model.recentEvents.prefix(50)) { event in
-                HStack {
-                    Text(event.type.rawValue).font(.callout.monospaced())
-                    Spacer()
-                    Text("#\(event.sequence) · \(Format.age(event.occurredAt))").font(.caption).foregroundStyle(.secondary)
+                NavigationLink {
+                    EventDetailView(eventId: event.id, known: event.event)
+                } label: {
+                    HStack {
+                        Text(event.type.rawValue).font(.callout.monospaced())
+                        Spacer()
+                        Text("#\(event.sequence) · \(Format.age(event.occurredAt))").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
+                .accessibilityIdentifier("event.row")
             }
         }
     }
@@ -142,15 +155,17 @@ struct QueueManagementView: View {
 
             Section {
                 ForEach(items) { item in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(item.type).font(.callout.monospaced())
-                            Spacer()
-                            Text("#\(item.sequence)").font(.caption).foregroundStyle(.secondary)
+                    NavigationLink { EventDetailView(eventId: item.id) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text(item.type).font(.callout.monospaced())
+                                Spacer()
+                                Text("#\(item.sequence)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Text("\(Format.time(item.occurredAt)) · \(Format.bytes(item.bytes)) · \(item.attempts) attempts\(item.destination == model.currentFingerprint ? "" : " · other endpoint")")
+                                .font(.caption).foregroundStyle(.secondary)
+                            if let error = item.lastError { Text(error).font(.caption).foregroundStyle(.orange).lineLimit(3) }
                         }
-                        Text("\(Format.time(item.occurredAt)) · \(Format.bytes(item.bytes)) · \(item.attempts) attempts\(item.destination == model.currentFingerprint ? "" : " · other endpoint")")
-                            .font(.caption).foregroundStyle(.secondary)
-                        if let error = item.lastError { Text(error).font(.caption).foregroundStyle(.orange).lineLimit(3) }
                     }
                 }
                 if items.count == pageSize {

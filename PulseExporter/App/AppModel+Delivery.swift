@@ -80,6 +80,17 @@ extension AppModel {
         await refreshStats()
     }
 
+    func retryFailedEvent(id: UUID) async {
+        _ = try? await store?.retryFailed(ids: [id])
+        await worker?.wake(.userResume)
+        await refreshStats()
+    }
+
+    func deleteFailedEvent(id: UUID) async {
+        _ = try? await store?.deleteFailed(ids: [id])
+        await refreshStats()
+    }
+
     func deleteFailedEvents() async {
         _ = try? await store?.deleteFailed()
         await refreshStats()
