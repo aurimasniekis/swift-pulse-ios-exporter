@@ -1,0 +1,14 @@
+// Shared build configuration. Contains no secrets and no personal team ID.
+//
+// To run on a device, create Config/Signing.local.xcconfig (git-ignored) with, for example:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PULSE_BUNDLE_ID = com.example.pulse-exporter
+//
+// A free Apple ID ("Personal Team") works for everything except the optional Wi-Fi information entitlement.
+// See README.md → "Building and signing".
+
+PULSE_BUNDLE_ID = io.github.aurimasniekis.PulseExporter
+DEVELOPMENT_TEAM =
+
+#include? "Signing.local.xcconfig"

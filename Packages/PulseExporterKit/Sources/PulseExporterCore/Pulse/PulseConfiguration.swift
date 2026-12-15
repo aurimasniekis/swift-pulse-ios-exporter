@@ -52,6 +52,12 @@ public struct ValidationIssue: Sendable, Equatable, Identifiable {
     public var field: Field
     public var message: String
     public var id: String { "\(field)-\(message)" }
+
+    public init(severity: Severity, field: Field, message: String) {
+        self.severity = severity
+        self.field = field
+        self.message = message
+    }
 }
 
 public enum ConfigurationValidator {

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Pulse Exporter records your location while you use the app and sends it to the Pulse server you configure. Nothing is sent anywhere else.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Allow background access to keep recording location, visits and geozone transitions while the app is not open. Data goes only to the Pulse server you configure.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Motion activity (walking, driving, stationary) and step counts are recorded only if you enable them, and help choose a battery-friendly tracking mode.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Needed only if you point the exporter at a Pulse server on your local network for development.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).refresh</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).processing</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>PEWiFiInfoEntitled</key>
+	<false/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>

@@ -43,6 +43,18 @@ public enum TransportFailure: Error, Sendable, Equatable {
     case insecureBlocked
     case cancelled
     case other(String)
+
+    /// Short, user-facing description (contains no request data).
+    public var message: String {
+        switch self {
+        case .timeout: "The request timed out."
+        case .offline(let m): m
+        case .tls(let m): m
+        case .insecureBlocked: "The system refused a plain http connection to this host."
+        case .cancelled: "Cancelled."
+        case .other(let m): m
+        }
+    }
 }
 
 public typealias TransportResult = Result<TransportResponse, TransportFailure>
