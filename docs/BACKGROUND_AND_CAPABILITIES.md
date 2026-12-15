@@ -97,3 +97,18 @@ Settings → Permissions and capabilities shows each capability in one of these 
 - **Motion:** many iPads have no motion coprocessor. Motion and pedometer show "Not supported", and adaptive mode uses
   the speed fallback instead.
 - **Layout:** the tab bar becomes a sidebar.
+
+## Background location indicator (blue arrow / pill)
+
+With "Always" access the app asks iOS not to show the background location indicator unless **Show location
+indicator in background** is on. Two things can still keep it visible:
+
+- A `CLBackgroundActivitySession` always shows the indicator, and an active one survives app termination (tapping
+  the indicator relaunches the app). The app creates one only while the indicator setting is on.
+- Location state from earlier runs can outlive the app. On an iPhone 15 Pro Max with iOS 27.2.1, an indicator left
+  over from earlier development builds stayed after the app was killed and after collection was turned off. Setting
+  the app's location access to Never removed it, but it came back when access was set to Always again. A phone
+  restart cleared it for good. The geozone monitor (`CLMonitor`), also persistent iOS state, is now opened only
+  while zones are being monitored.
+
+If the indicator stays after turning the setting off: restart the phone.
