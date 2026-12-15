@@ -165,9 +165,6 @@ final class AppModel {
         wireProviders()
         network.start()
         await openStorage()
-        await zoneMonitor.start { [weak self] report in
-            await self?.handleZoneReport(report)
-        }
         await reconcileZones()
         applyCollection()
         refreshCapabilities()

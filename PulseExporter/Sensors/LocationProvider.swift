@@ -28,8 +28,6 @@ final class LocationProvider: NSObject {
     private var serviceSession: CLServiceSession?
     private var serviceSessionRequirement: CLServiceSession.AuthorizationRequirement?
     private var backgroundSession: CLBackgroundActivitySession?
-    /// Whether this process has already ended a session left over from a previous run.
-    private var endedInheritedSession = false
     private var oneShotPending = false
 
     var onLocations: (([CLLocation], _ trigger: String) -> Void)?
@@ -102,13 +100,6 @@ final class LocationProvider: NSObject {
             }
         } else {
             manager.stopUpdatingLocation()
-        }
-        if !showsIndicator, backgroundSession == nil, !endedInheritedSession {
-            // An active background activity session survives termination, and on this device it was observed to
-            // keep the blue pill (and tap-to-relaunch) after the app stopped creating sessions. Creating a session
-            // resumes the inherited one; invalidating it ends it immediately, as the API documents.
-            endedInheritedSession = true
-            CLBackgroundActivitySession().invalidate()
         }
         if !standardInBackground || !showsIndicator {
             backgroundSession?.invalidate()

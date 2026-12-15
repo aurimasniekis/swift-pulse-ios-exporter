@@ -14,6 +14,13 @@ extension AppModel {
     /// Brings `CLMonitor` registrations in line with stored zones. Zones are only monitored while collecting.
     func reconcileZones() async {
         let desired = settings.collectionEnabled ? zones : []
+        // A named CLMonitor is persistent system state that outlives the process; open it only when there is
+        // something to monitor (observed on device: keeping it open with no zones kept a location indicator).
+        if !desired.isEmpty {
+            await zoneMonitor.start { [weak self] report in
+                await self?.handleZoneReport(report)
+            }
+        }
         let registered = await zoneMonitor.registered()
         let plan = ZoneReconciler.plan(zones: desired, registered: registered, capability: zoneCapability)
         await zoneMonitor.apply(plan)
