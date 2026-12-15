@@ -1,0 +1,99 @@
+# Background execution and capabilities
+
+iOS decides when this app runs. This document lists the public mechanisms the app uses and what each one actually
+guarantees. Nothing here was verified on a physical device as part of development; see
+[DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md).
+
+## Mechanisms used
+
+| Mechanism | Needs | Gives | Limits |
+|---|---|---|---|
+| Standard location updates in background (`allowsBackgroundLocationUpdates`, `UIBackgroundModes: location`) | "Always" + background collection on | Continuous fixes while moving; app keeps running | Battery cost. Auto-pause (when enabled) may stop updates when stationary; iOS can still suspend after long stillness. Blue indicator if enabled |
+| `CLBackgroundActivitySession` | Started in foreground | Makes continuous background collection explicit to the system | Ends if the app is terminated |
+| `CLServiceSession` | — | Declares required authorization (`whenInUse`/`always`) for the feature | Does not grant permission |
+| Significant-change monitoring | "Always" | Wakes or **relaunches** the app after ~500 m+ movement (cell/Wi-Fi based) | Coarse; typically minutes apart; no relaunch after the user force-quits |
+| Visit monitoring | "Always" | Arrival/departure at places; relaunches the app | Delivered late (often after departure); coarse |
+| `CLMonitor` geozones | "Always" for background | Entry/exit; relaunches the app | ≤ 20 conditions; ~100 m minimum useful radius; events can be delayed minutes or fire outside the boundary |
+| `BGAppRefreshTask` | Background App Refresh on | Opportunistic short run (heartbeat, drain) | iOS schedules based on usage; may never run; not in Low Power Mode |
+| `BGProcessingTask` | network | Longer drain of a backlog | Usually overnight while charging |
+| `beginBackgroundTask` | — | ~30 s to finish an in-flight request after backgrounding or a wake | On expiry the request is cancelled; the event stays queued |
+
+**Deliberately not used:**
+
+- silent push notifications (no server-side component),
+- a background `URLSession` (ordered one-at-a-time delivery needs the app to pick the next event anyway),
+- audio or VoIP background modes (not legitimate for this purpose),
+- CarPlay or Bluetooth car detection (requires entitlements, or is private).
+
+## What this means in practice
+
+- **App in the foreground:** everything works and updates are immediate.
+- **Background collection on with "Always" permission:**
+  - In the balanced, driving or high-accuracy profiles, location keeps flowing and delivery continues while the app
+    runs.
+  - In the low-power profile, standard updates stop in the background. The app sleeps until a significant change,
+    visit or zone event wakes it, then records, delivers for up to ~30 s, and sleeps again.
+- **After a force-quit:** nothing runs until the user opens the app again. This is an iOS policy.
+- **After a reboot, before the first unlock:**
+  - The database and Keychain are locked.
+  - Wakes can still deliver locations. They are buffered in memory (up to 1,000) and written once the device is
+    unlocked.
+  - If iOS terminates the app before then, those buffered events are lost. The loss is counted when it is observable.
+- **Heartbeats** are recorded only when the app is already running. A gap in heartbeats means iOS kept the app
+  suspended. The app never back-fills gaps.
+
+## Adaptive mode
+
+The adaptive engine (`AdaptiveProfileEngine`, pure and unit-tested) picks a profile from charging state, battery
+level, Low Power Mode, thermal state, motion activity, location speed and dwell. Rules are listed by precedence:
+
+1. Thermal state serious or critical → **Low power** (immediate).
+2. Battery ≤ 20 % or Low Power Mode, while not charging → **Low power** (immediate).
+3. Charging or full **and** driving → **High accuracy** (best accuracy, 10 m filter, automotive navigation, no
+   auto-pause).
+4. Driving → **Driving balanced** (10 m accuracy, 25 m filter).
+5. Walking, running or cycling → **Balanced**.
+6. Stationary for ≥ 5 min, or an open visit → **Low power**.
+7. Otherwise → **Balanced**.
+
+"Driving" means Core Motion `automotive` with medium or high confidence. Without motion data (no permission, or an
+iPad without the coprocessor), speed of at least 7 m/s sustained for 60 s with a good speed accuracy counts as
+driving; such changes are labeled "inferred from speed".
+
+**Hysteresis:**
+
+- Upgrades wait 30 s.
+- Downgrades wait 2 min; leaving a driving profile waits 3 min, which absorbs traffic lights.
+- A profile changes at most once a minute, except for the immediate safety rules.
+
+Every change records `tracking.profile_changed` with the rule and an input snapshot.
+
+**Honest limits.**
+
+- Inputs only change while the app runs.
+- In the low-power profile, a drive is noticed at the next significant-change or visit wake. That is typically a few
+  hundred metres to a few kilometres, or several minutes, after departure. On each wake the app asks Core Motion for
+  the last 10 minutes of activity, so it can upgrade at once.
+- The fixed presets exist for users who prefer predictable behavior.
+
+## Capability matrix
+
+Settings → Permissions and capabilities shows each capability in one of these states:
+
+| State | Meaning |
+|---|---|
+| Enabled | Working |
+| Available, off | Can be turned on in the app |
+| Permission not requested | The app has not asked yet |
+| Permission denied | The user said no; change it in Settings |
+| Restricted | Blocked by Screen Time or a device profile |
+| Temporarily unavailable | For example, approximate location only, or no battery level in the Simulator |
+| Not supported | The hardware or OS does not offer it |
+
+## iPad notes
+
+- **Location on Wi-Fi-only iPads:** location is Wi-Fi based and coarse, and significant-change monitoring can be
+  unavailable.
+- **Motion:** many iPads have no motion coprocessor. Motion and pedometer show "Not supported", and adaptive mode uses
+  the speed fallback instead.
+- **Layout:** the tab bar becomes a sidebar.

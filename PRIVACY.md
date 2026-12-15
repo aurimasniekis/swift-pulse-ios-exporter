@@ -1,0 +1,44 @@
+# Privacy
+
+Pulse Exporter is a tool you point at **your own** Pulse server. The authors do not operate a server and receive no data.
+
+## Collected (only when enabled)
+
+| Data | Source | Default |
+|---|---|---|
+| Precise location samples, visits | Core Location | off until you enable collection |
+| Geozone entry/exit | `CLMonitor` | only for zones you create |
+| Motion activity, step summaries | Core Motion | off |
+| Battery level/state, Low Power Mode, thermal state | UIKit / ProcessInfo | on when collecting |
+| Network path (type, expensive, constrained — no addresses) | Network framework | on when collecting |
+| App lifecycle, permission changes, tracking profile changes | the app | on when collecting |
+| Current Wi-Fi SSID/BSSID | NetworkExtension | off; needs entitlement |
+| Address of some locations | Apple MapKit (sends coordinates to Apple) | off; explicit consent |
+| Random installation ID, optional device label, app/OS version, device category | the app | always on events |
+
+No advertising identifier, contacts, photos, health data, microphone, camera, raw accelerometer or Bluetooth data.
+
+## Where data goes
+
+- To the single endpoint you configure, over HTTPS (plain http only for local development hosts when you allow it).
+- To Apple, if you enable reverse geocoding (coordinates only).
+- Nowhere else: no analytics, crash reporters, or third-party SDKs.
+
+## On the device
+
+- Queue database in Application Support, `completeUntilFirstUserAuthentication` file protection, excluded from backups.
+- Credential in the Keychain (`AfterFirstUnlockThisDeviceOnly`, not synced, not backed up).
+- Map trail is in memory only.
+- Settings → Storage and data → *Delete all local data* removes queue, failed events, delivery history, counters,
+  address cache and zones. *Reset installation ID* starts a new random ID. Uninstalling removes everything.
+
+## Privacy manifest
+
+`PulseExporter/Resources/PrivacyInfo.xcprivacy` declares:
+- Required-reason APIs: UserDefaults `CA92.1` (app settings), disk space `E174.1` (refuse writes before the disk is full),
+  system boot time `35F9.1` (monotonic clock for elapsed-time measurement).
+- Collected data types: precise and coarse location, fitness, device ID, other diagnostic data — not linked, not
+  tracking, purpose App Functionality. Because data goes to a user-operated server rather than the developer, whether
+  this counts as "collection" for App Store labels is a judgement call for whoever distributes the app; the manifest
+  errs on the side of declaring.
+- `NSPrivacyTracking: false`, no tracking domains.
