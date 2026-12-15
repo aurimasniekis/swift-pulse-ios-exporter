@@ -23,6 +23,7 @@ public enum EventType: String, Codable, Sendable, CaseIterable {
     case permissionChanged = "permission.changed"
     case trackingProfileChanged = "tracking.profile_changed"
     case connectionTest = "diagnostics.connection_test"
+    case healthDailySummary = "health.daily_summary"
 }
 
 /// Who produced the event, captured at recording time (not at send time, which may be after an app update).

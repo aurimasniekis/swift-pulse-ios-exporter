@@ -255,8 +255,10 @@ extension AppModel {
                     lastActivity: settings.motionEnabled ? lastAct : nil, pendingEvents: queue.pendingCount,
                     collectionEnabled: settings.collectionEnabled, uploadEnabled: !settings.uploadPaused)))
         // Step summaries follow the heartbeat cadence, so they keep coming while background tracking keeps the
-        // app running (not only on foreground and background refresh).
+        // app running (not only on foreground and background refresh). The Health summary is checked too; it only
+        // does work once per day.
         await recordPedometerSummary()
+        await syncHealthIfDue()
     }
 
     /// Step summary for the interval since the previous summary ended (the first one covers the last hour; Core
@@ -271,19 +273,43 @@ extension AppModel {
         let start = (UserDefaults.standard.object(forKey: key) as? Date).map { max($0, end.addingTimeInterval(-7 * 86400)) }
             ?? end.addingTimeInterval(-3600)
         guard end.timeIntervalSince(start) >= 300, let summary = await motion.pedometerSummary(from: start, to: end) else { return }
+        let dayStart = Calendar.current.startOfDay(for: end)
+        let today = await motion.pedometerSummary(from: dayStart, to: end)
+        if let today {
+            stepsToday = today.steps
+            stepsTodayAt = end
+        }
         var unavailable: UnavailableReasons = [:]
         if summary.distanceM == nil { unavailable["distance_m"] = "not_available" }
         if summary.floorsAscended == nil { unavailable["floors"] = "not_available" }
         let outcome = await record(
             .motionPedometer(
                 PedometerPayload(
-                    intervalStart: start, intervalEnd: end, steps: summary.steps, distanceM: summary.distanceM,
+                    intervalStart: start, intervalEnd: end, steps: summary.steps, distanceM: summary.distanceM.map(Self.centimetres),
                     floorsAscended: summary.floorsAscended, floorsDescended: summary.floorsDescended,
+                    dayStart: today == nil ? nil : dayStart, stepsToday: today?.steps, distanceTodayM: today?.distanceM.map(Self.centimetres),
+                    floorsAscendedToday: today?.floorsAscended, floorsDescendedToday: today?.floorsDescended,
                     unavailable: unavailable.isEmpty ? nil : unavailable)),
             occurredAt: end)
         switch outcome {
         case .stored, .buffered: UserDefaults.standard.set(end, forKey: key)
         case .refused: break  // keep the old start so these steps are included in the next summary
+        }
+    }
+
+    /// Distances to 0.01 m: Core Motion's estimate is nowhere near that precise.
+    nonisolated static func centimetres(_ metres: Double) -> Double { (metres * 100).rounded() / 100 }
+
+    /// Updates the dashboard's "Steps today" without recording an event.
+    func refreshStepsToday() async {
+        guard settings.pedometerEnabled else {
+            stepsToday = nil
+            return
+        }
+        let now = Date()
+        if let today = await motion.pedometerSummary(from: Calendar.current.startOfDay(for: now), to: now) {
+            stepsToday = today.steps
+            stepsTodayAt = now
         }
     }
 

@@ -141,6 +141,9 @@ struct DashboardView: View {
             if let activity = model.lastActivity {
                 LabeledValue(label: "Activity", value: "\(activity.activities.joined(separator: ", ")) (\(activity.confidence))")
             }
+            if let steps = model.stepsToday, model.settings.pedometerEnabled {
+                LabeledValue(label: "Steps today (iPhone)", value: steps.formatted())
+            }
             if let error = model.locationError {
                 Text(error).font(.footnote).foregroundStyle(.orange)
             }

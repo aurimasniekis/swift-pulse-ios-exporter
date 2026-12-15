@@ -10,5 +10,7 @@
 
 PULSE_BUNDLE_ID = io.github.aurimasniekis.PulseExporter
 DEVELOPMENT_TEAM =
+// App entitlements (HealthKit, read-only). Override with Config/PulseExporter-WiFi.entitlements to add Wi-Fi info.
+PULSE_APP_ENTITLEMENTS = Config/PulseExporter.entitlements
 
 #include? "Signing.local.xcconfig"

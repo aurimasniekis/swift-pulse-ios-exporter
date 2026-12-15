@@ -2,10 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Optional. Requires a paid Apple Developer team with the "Access Wi-Fi Information" capability.
-	     Enable by setting, in Config/Signing.local.xcconfig:
-	       CODE_SIGN_ENTITLEMENTS = Config/PulseExporter-WiFi.entitlements
+	<!-- Optional. Same as PulseExporter.entitlements plus Wi-Fi information, which requires a paid Apple Developer
+	     team with the "Access Wi-Fi Information" capability. Enable in Config/Signing.local.xcconfig:
+	       PULSE_APP_ENTITLEMENTS = Config/PulseExporter-WiFi.entitlements
 	     and set PEWiFiInfoEntitled to true in Config/PulseExporter-Info.plist. -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
 	<key>com.apple.developer.networking.wifi-info</key>
 	<true/>
 </dict>

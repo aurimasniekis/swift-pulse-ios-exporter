@@ -302,11 +302,19 @@ public struct PedometerPayload: Codable, Sendable, Equatable {
     public var distanceM: Double?
     public var floorsAscended: Int?
     public var floorsDescended: Int?
+    /// Totals since local midnight (`dayStart`) up to `intervalEnd`, as measured by this iPhone (Core Motion does
+    /// not include Apple Watch steps; see `health.daily_summary` for merged totals).
+    public var dayStart: Date?
+    public var stepsToday: Int?
+    public var distanceTodayM: Double?
+    public var floorsAscendedToday: Int?
+    public var floorsDescendedToday: Int?
     public var unavailable: UnavailableReasons?
 
     public init(
         intervalStart: Date, intervalEnd: Date, steps: Int?, distanceM: Double?, floorsAscended: Int?,
-        floorsDescended: Int?, unavailable: UnavailableReasons? = nil
+        floorsDescended: Int?, dayStart: Date? = nil, stepsToday: Int? = nil, distanceTodayM: Double? = nil,
+        floorsAscendedToday: Int? = nil, floorsDescendedToday: Int? = nil, unavailable: UnavailableReasons? = nil
     ) {
         self.intervalStart = intervalStart
         self.intervalEnd = intervalEnd
@@ -314,8 +322,53 @@ public struct PedometerPayload: Codable, Sendable, Equatable {
         self.distanceM = distanceM
         self.floorsAscended = floorsAscended
         self.floorsDescended = floorsDescended
+        self.dayStart = dayStart
+        self.stepsToday = stepsToday
+        self.distanceTodayM = distanceTodayM
+        self.floorsAscendedToday = floorsAscendedToday
+        self.floorsDescendedToday = floorsDescendedToday
         self.unavailable = unavailable
     }
+}
+
+// MARK: - Health
+
+/// The selected Health metrics for one finished local calendar day, read from HealthKit. HealthKit merges all
+/// sources (iPhone, Apple Watch, other apps) the same way the Health app does. A key is present only when the day
+/// had samples for it; HealthKit does not reveal whether a missing value means no data or reading not allowed.
+public struct HealthDailySummaryPayload: Codable, Sendable, Equatable {
+    /// Local calendar day, `yyyy-MM-dd`.
+    public var date: String
+    /// Time zone identifier the day was evaluated in.
+    public var timeZone: String
+    public var dayStart: Date
+    public var dayEnd: Date
+    /// Wire key (unit in the name, see `HealthMetric.fields`) → value.
+    public var metrics: [String: Double]
+    /// Raw values of the metrics that were requested, so consumers can tell "not selected" from "no data".
+    public var requested: [String]
+    /// Set when the day is sent again after already being sent (for example after changing the selection);
+    /// consumers should keep the newest summary per `date`.
+    public var resent: Bool?
+    public var source: String
+    public var unavailable: UnavailableReasons?
+
+    public init(
+        date: String, timeZone: String, dayStart: Date, dayEnd: Date, metrics: [String: Double], requested: [String],
+        resent: Bool? = nil, source: String = "healthkit", unavailable: UnavailableReasons? = nil
+    ) {
+        self.date = date
+        self.timeZone = timeZone
+        self.dayStart = dayStart
+        self.dayEnd = dayEnd
+        self.metrics = metrics
+        self.requested = requested
+        self.resent = resent
+        self.source = source
+        self.unavailable = unavailable
+    }
+
+    public var isEmpty: Bool { metrics.isEmpty }
 }
 
 // MARK: - Device
@@ -551,6 +604,7 @@ public enum EventPayload: Sendable, Equatable {
     case permissionChanged(PermissionChangedPayload)
     case trackingProfileChanged(ProfileChangedPayload)
     case connectionTest(ConnectionTestPayload)
+    case healthDailySummary(HealthDailySummaryPayload)
 
     public var type: EventType {
         switch self {
@@ -570,6 +624,7 @@ public enum EventPayload: Sendable, Equatable {
         case .permissionChanged: .permissionChanged
         case .trackingProfileChanged: .trackingProfileChanged
         case .connectionTest: .connectionTest
+        case .healthDailySummary: .healthDailySummary
         }
     }
 
@@ -592,6 +647,7 @@ public enum EventPayload: Sendable, Equatable {
         case .permissionChanged(let v): v
         case .trackingProfileChanged(let v): v
         case .connectionTest(let v): v
+        case .healthDailySummary(let v): v
         }
     }
 }
@@ -620,6 +676,8 @@ extension EventPayload: Codable {
         case .trackingProfileChanged:
             self = .trackingProfileChanged(try c.decode(ProfileChangedPayload.self, forKey: .data))
         case .connectionTest: self = .connectionTest(try c.decode(ConnectionTestPayload.self, forKey: .data))
+        case .healthDailySummary:
+            self = .healthDailySummary(try c.decode(HealthDailySummaryPayload.self, forKey: .data))
         }
     }
 

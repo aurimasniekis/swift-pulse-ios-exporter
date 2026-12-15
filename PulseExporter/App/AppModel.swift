@@ -67,6 +67,14 @@ final class AppModel {
     @ObservationIgnored let motion = MotionProvider()
     @ObservationIgnored let barometer = BarometerProvider()
     @ObservationIgnored var pedometerSummaryInFlight = false
+    @ObservationIgnored let health = HealthProvider()
+    @ObservationIgnored var healthSyncInFlight = false
+    /// Last outcome of the daily Health summary, for Settings.
+    var healthStatus: String?
+    var healthNeedsAuthorization = true
+    /// Steps since local midnight measured by this iPhone (Core Motion), for the dashboard.
+    var stepsToday: Int?
+    var stepsTodayAt: Date?
     @ObservationIgnored let device = DeviceStateProvider()
     @ObservationIgnored let network = NetworkPathProvider()
     @ObservationIgnored let zoneMonitor = GeozoneMonitor.shared
@@ -172,6 +180,7 @@ final class AppModel {
         await reconcileZones()
         applyCollection()
         refreshCapabilities()
+        if settings.healthDailySummaryEnabled { await refreshHealthAuthorization() }
         if launch.seedDemoData { await seedDemoData() }
         if settings.collectionEnabled, settings.lifecycleEnabled {
             // A scene-based app is still in the background state during didFinishLaunching even when the user opened
@@ -412,6 +421,11 @@ final class AppModel {
             MotionProvider.pedometerAvailable
             ? PlatformMapping.motionCapability(available: true, status: MotionProvider.authorization, wanted: settings.pedometerEnabled)
             : .unsupported(reason: "Step counting is not available on this device.")
+        states[.health] =
+            !HealthProvider.isAvailable
+            ? .unsupported(reason: "Health data is not available on this device.")
+            : !settings.healthDailySummaryEnabled ? .availableDisabled
+            : healthNeedsAuthorization ? .notDetermined : .enabled
         states[.barometer] =
             BarometerProvider.relativeAvailable
             ? PlatformMapping.motionCapability(

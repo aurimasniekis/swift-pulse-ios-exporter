@@ -406,6 +406,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
+				CODE_SIGN_ENTITLEMENTS = "$(PULSE_APP_ENTITLEMENTS)";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PULSE_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -443,6 +444,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
+				CODE_SIGN_ENTITLEMENTS = "$(PULSE_APP_ENTITLEMENTS)";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PULSE_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

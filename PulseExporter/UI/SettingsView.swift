@@ -321,6 +321,34 @@ struct SensorSettingsView: View {
                     ? "Adds the latest air pressure, the change in height since logging started (about ±1 m, good for stairs and floors) and, where supported, barometric altitude to each location sample. Uses the Motion & Fitness permission. No separate events are recorded."
                     : "This device has no barometer.")
             }
+            Section {
+                Toggle("Daily Health summary", isOn: Binding(
+                    get: { model.settings.healthDailySummaryEnabled },
+                    set: { v in Task { await model.setHealthDailySummary(enabled: v) } }))
+                    .disabled(!HealthProvider.isAvailable)
+                    .accessibilityIdentifier("toggle.health")
+                if model.settings.healthDailySummaryEnabled {
+                    NavigationLink {
+                        HealthMetricsView()
+                    } label: {
+                        LabeledContent("Data to include", value: "\(model.settings.selectedHealthMetrics.count) of \(HealthMetric.allCases.count)")
+                    }
+                    .accessibilityIdentifier("health.metrics")
+                    LabeledValue(label: "Last day sent", value: model.healthLastSyncedDay ?? "None yet")
+                    if let status = model.healthStatus {
+                        Text(status).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Button("Send the last 7 days again") {
+                        Task { await model.syncHealthIfDue(resend: true) }
+                    }
+                }
+            } header: {
+                Text("Health")
+            } footer: {
+                Text(HealthProvider.isAvailable
+                    ? "Once a day (after 02:00, when Apple Watch data has synced) sends the previous day's values for the data you choose. Health merges iPhone and Apple Watch like the Health app does. Missed days are filled in, up to 7 back. Sending days again marks them \"resent\"; keep the newest summary per date. Read-only; Health access can be changed in the Health app."
+                    : "Health data is not available on this device.")
+            }
             Section("Device") {
                 Toggle("Battery level and charging", isOn: binding(\.batteryEnabled))
                 Toggle("Network path changes", isOn: binding(\.networkEnabled))

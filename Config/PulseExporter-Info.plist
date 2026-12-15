@@ -8,6 +8,8 @@
 	<string>Allow background access to keep recording location, visits and geozone transitions while the app is not open. Data goes only to the Pulse server you configure.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Motion activity (walking, driving, stationary) and step counts are recorded only if you enable them, and help choose a battery-friendly tracking mode.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Pulse Exporter reads the Health data you choose (for example steps, heart rate or sleep) once per day and sends a daily summary to the server you configured. It never writes to Health.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Needed only if you point the exporter at a Pulse server on your local network for development.</string>
 	<key>UIBackgroundModes</key>

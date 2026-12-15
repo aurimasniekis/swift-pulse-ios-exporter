@@ -21,6 +21,8 @@ extension AppModel {
             }
             location.requestOneShot()
             await recordPedometerSummary()
+            await refreshStepsToday()
+            await syncHealthIfDue()
             await recordWiFiIfEnabled()
             await maybeHeartbeat(trigger: "foreground")
             await refreshStats()
@@ -70,6 +72,7 @@ extension AppModel {
         await worker?.resumeExecution(.backgroundTask)
         await refreshActivityAfterWake()
         await recordPedometerSummary()
+        await syncHealthIfDue()
         await maybeHeartbeat(trigger: "background_refresh")
         guard let worker else { return false }
         let phase = await worker.waitUntilSettled(timeout: budget)

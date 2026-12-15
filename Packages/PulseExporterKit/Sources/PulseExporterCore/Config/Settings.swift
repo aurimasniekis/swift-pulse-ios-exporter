@@ -25,6 +25,10 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var pedometerEnabled = false
     /// Attach barometer readings (pressure, relative and barometric altitude) to location samples. Off by default.
     public var barometerEnabled = false
+    /// One `health.daily_summary` per finished day from HealthKit. Off by default.
+    public var healthDailySummaryEnabled = false
+    /// Raw values of the selected `HealthMetric`s (unknown values from other versions are ignored).
+    public var healthMetrics: [String] = HealthMetric.defaults.map(\.rawValue).sorted()
     public var batteryEnabled = true
     public var networkEnabled = true
     public var lifecycleEnabled = true
@@ -60,6 +64,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         read(.motionEnabled) { s.motionEnabled = $0 }
         read(.pedometerEnabled) { s.pedometerEnabled = $0 }
         read(.barometerEnabled) { s.barometerEnabled = $0 }
+        read(.healthDailySummaryEnabled) { s.healthDailySummaryEnabled = $0 }
+        read(.healthMetrics) { s.healthMetrics = $0 }
         read(.batteryEnabled) { s.batteryEnabled = $0 }
         read(.networkEnabled) { s.networkEnabled = $0 }
         read(.lifecycleEnabled) { s.lifecycleEnabled = $0 }
@@ -75,9 +81,14 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case version, onboardingCompleted, collectionEnabled, uploadPaused, preset, custom, backgroundCollection,
-            adaptive, locationFilter, showsBackgroundLocationIndicator, motionEnabled, pedometerEnabled, barometerEnabled, batteryEnabled,
+            adaptive, locationFilter, showsBackgroundLocationIndicator, motionEnabled, pedometerEnabled, barometerEnabled, healthDailySummaryEnabled, healthMetrics, batteryEnabled,
             networkEnabled, lifecycleEnabled, wifiEnabled, heartbeatEnabled, heartbeatIntervalS, geocoding, storage,
             endpoint, deviceLabel
+    }
+
+    public var selectedHealthMetrics: Set<HealthMetric> {
+        get { Set(healthMetrics.compactMap(HealthMetric.init(rawValue:))) }
+        set { healthMetrics = newValue.map(\.rawValue).sorted() }
     }
 }
 

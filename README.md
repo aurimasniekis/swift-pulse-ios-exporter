@@ -6,7 +6,8 @@ server (`POST /api/v1/publish/{subject}`, backed by NATS JetStream).
 
 - **Telemetry**: location samples, visits, significant-change wakes, geozone entry/exit (`CLMonitor`), motion activity,
   step summaries, battery, Low Power Mode, thermal state, network path, app lifecycle, permission changes, optional
-  current Wi-Fi network, optional reverse-geocoded addresses, and opportunistic heartbeats.
+  current Wi-Fi network, optional reverse-geocoded addresses, an optional daily Apple Health summary, and
+  opportunistic heartbeats.
 - **Durable offline queue**: Core Data (SQLite) with file protection. Events survive relaunches, are never evicted
   silently, and are delivered at least once.
 - **Honest delivery**: a single request in flight, exponential backoff with jitter, and `Retry-After` support. A 401
@@ -43,7 +44,7 @@ PULSE_BUNDLE_ID = com.example.pulse-exporter
 A free Apple ID ("Personal Team") is enough for everything except the optional Wi-Fi information. To enable Wi-Fi
 information (paid team only):
 
-1. Add `CODE_SIGN_ENTITLEMENTS = Config/PulseExporter-WiFi.entitlements` to your local xcconfig.
+1. Add `PULSE_APP_ENTITLEMENTS = Config/PulseExporter-WiFi.entitlements` to your local xcconfig.
 2. Set `PEWiFiInfoEntitled` to `true` in `Config/PulseExporter-Info.plist`.
 
 The background task identifiers are derived from the bundle identifier, so they follow any change automatically.
