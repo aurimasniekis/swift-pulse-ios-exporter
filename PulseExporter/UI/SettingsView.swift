@@ -219,7 +219,7 @@ struct CollectionSettingsView: View {
                     }))
                 Toggle("Show location indicator in background", isOn: binding(\.showsBackgroundLocationIndicator))
             } footer: {
-                Text("Background collection needs “Always” location access. iOS may still pause or delay updates (Low Power Mode, poor signal, the app being force-quit). Significant-change and visit monitoring can relaunch the app after it was terminated by the system, but not after you force-quit it.")
+                Text("Background collection needs “Always” location access. iOS may still pause or delay updates (Low Power Mode, poor signal, the app being force-quit). Significant-change and visit monitoring can relaunch the app after it was terminated by the system, but not after you force-quit it. With the indicator off, iOS shows no blue pill while the app tracks in the background; Settings → Privacy → Location Services still lists the app's access.")
             }
             if model.settings.preset == .custom {
                 Section("Custom") {
@@ -304,6 +304,22 @@ struct SensorSettingsView: View {
                 Text(MotionProvider.activityAvailable
                     ? "Activity classification (stationary, walking, running, cycling, automotive) with confidence, and periodic step summaries. No raw sensor streams."
                     : "This device has no motion coprocessor; adaptive mode will infer driving from location speed instead.")
+            }
+            Section {
+                Toggle("Barometer", isOn: Binding(
+                    get: { model.settings.barometerEnabled },
+                    set: { v in
+                        model.update { $0.barometerEnabled = v }
+                        if v { model.requestMotionPermission() }
+                    }))
+                    .disabled(!BarometerProvider.relativeAvailable)
+                    .accessibilityIdentifier("toggle.barometer")
+            } header: {
+                Text("Air pressure")
+            } footer: {
+                Text(BarometerProvider.relativeAvailable
+                    ? "Adds the latest air pressure, the change in height since logging started (about ±1 m, good for stairs and floors) and, where supported, barometric altitude to each location sample. Uses the Motion & Fitness permission. No separate events are recorded."
+                    : "This device has no barometer.")
             }
             Section("Device") {
                 Toggle("Battery level and charging", isOn: binding(\.batteryEnabled))

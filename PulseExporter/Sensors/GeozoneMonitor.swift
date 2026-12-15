@@ -7,8 +7,10 @@ import PulseExporterCore
 /// zone list against `identifiers` instead of re-adding blindly. Events can relaunch the app in the background;
 /// the monitor must then be re-created with the same name early in launch.
 actor GeozoneMonitor {
-    /// CoreLocation requires an alphanumeric name (it raises an exception otherwise).
+    /// CoreLocation requires an alphanumeric name, and a name may be opened only once per process (it raises an
+    /// exception otherwise). Hence one shared instance.
     static let monitorName = "PulseGeozones"
+    static let shared = GeozoneMonitor()
 
     struct Report: Sendable {
         var identifier: String
@@ -20,9 +22,14 @@ actor GeozoneMonitor {
 
     private var monitor: CLMonitor?
     private var eventsTask: Task<Void, Never>?
+    private var handler: (@Sendable (Report) async -> Void)?
+
+    private init() {}
     private let log = Logger(subsystem: LogSubsystem.name, category: "geozones")
 
+    /// Opens the monitor on first use; later calls only replace the event handler.
     func start(onEvent: @escaping @Sendable (Report) async -> Void) async {
+        handler = onEvent
         guard monitor == nil else { return }
         let monitor = await CLMonitor(Self.monitorName)
         self.monitor = monitor
@@ -30,7 +37,7 @@ actor GeozoneMonitor {
         eventsTask = Task {
             do {
                 for try await event in events {
-                    await onEvent(Self.report(event))
+                    await self.handler?(Self.report(event))
                 }
             } catch {
                 // Events end when the monitor is torn down; nothing to recover.

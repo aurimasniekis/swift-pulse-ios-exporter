@@ -92,6 +92,14 @@ struct KeychainTests {
     @Test func roundTripUpdateAndDelete() throws {
         let store = KeychainSecretStore(service: "pulse-exporter-tests.\(UUID().uuidString)")
         defer { try? store.delete() }
+        // Unsigned simulator builds (CODE_SIGNING_ALLOWED=NO, as in CI) have no keychain entitlement:
+        // errSecMissingEntitlement (-34018). Nothing to verify there; signed builds run the full test.
+        do {
+            try store.write("probe")
+        } catch .unexpected(let status) where status == -34018 {
+            return
+        }
+        try store.delete()
         #expect(try store.read() == nil)
         try store.write("Bearer pulse_abcd1234_one")
         #expect(try store.read() == "Bearer pulse_abcd1234_one")

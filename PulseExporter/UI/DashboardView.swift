@@ -117,6 +117,19 @@ struct DashboardView: View {
                 LabeledValue(label: "Last fix", value: Format.age(model.lastLocationAt))
                 LabeledValue(label: "Coordinates", value: Format.coordinate(loc.latitude, loc.longitude))
                 LabeledValue(label: "Accuracy", value: "± \(Format.metres(loc.horizontalAccuracyM))")
+                if let altitude = loc.altitudeM {
+                    LabeledValue(
+                        label: "Altitude",
+                        value: "\(Format.metres(altitude))" + (loc.verticalAccuracyM.map { " ± \(Format.metres($0))" } ?? ""))
+                }
+                if let baro = loc.barometer {
+                    if let pressure = baro.pressureKpa {
+                        LabeledValue(label: "Air pressure", value: String(format: "%.2f kPa", pressure))
+                    }
+                    if let change = baro.relativeAltitudeM {
+                        LabeledValue(label: "Height change", value: String(format: "%+.1f m since logging started", change))
+                    }
+                }
                 if let speed = loc.speedMps {
                     LabeledValue(label: "Speed", value: Measurement(value: speed, unit: UnitSpeed.metersPerSecond).formatted(.measurement(width: .abbreviated, usage: .general)))
                 }

@@ -9,7 +9,8 @@ import PulseExporterCore
 /// - standard updates (foreground, and background when "Always" + background collection is enabled),
 /// - significant-change monitoring and visit monitoring (can relaunch a terminated app),
 /// - `CLServiceSession` to declare the authorization the feature needs,
-/// - `CLBackgroundActivitySession` while continuous background collection is active.
+/// - `CLBackgroundActivitySession` while continuous background collection is active and the user wants the
+///   background location indicator (the session always shows it).
 @MainActor
 final class LocationProvider: NSObject {
     struct Status: Equatable {
@@ -78,20 +79,29 @@ final class LocationProvider: NSObject {
         manager.pausesLocationUpdatesAutomatically = settings.pausesAutomatically
 
         let standardInBackground = wantsBackground && settings.standardUpdatesInBackground
+        // Both flags are read when updates start; changing them on a running session does not reliably change the
+        // background indicator. Restart standard updates when either changes.
+        let flagsChanged =
+            manager.allowsBackgroundLocationUpdates != standardInBackground
+            || manager.showsBackgroundLocationIndicator != showsIndicator
         manager.allowsBackgroundLocationUpdates = standardInBackground
         manager.showsBackgroundLocationIndicator = showsIndicator
 
         let runStandard = inForeground ? settings.standardUpdatesInForeground : standardInBackground
         if runStandard {
+            if flagsChanged, status.standardRunning { manager.stopUpdatingLocation() }
             manager.startUpdatingLocation()
-            // Created while in the foreground; keeps continuous background delivery explicit and visible.
-            if standardInBackground, backgroundSession == nil, inForeground {
+            // iOS shows the blue location pill for as long as a background activity session exists, regardless of
+            // `showsBackgroundLocationIndicator`. With "Always" access the session is not required for background
+            // updates (`allowsBackgroundLocationUpdates` is), so hold one only when the user wants the indicator.
+            // It must be created while in the foreground.
+            if standardInBackground, showsIndicator, backgroundSession == nil, inForeground {
                 backgroundSession = CLBackgroundActivitySession()
             }
         } else {
             manager.stopUpdatingLocation()
         }
-        if !standardInBackground {
+        if !standardInBackground || !showsIndicator {
             backgroundSession?.invalidate()
             backgroundSession = nil
         }

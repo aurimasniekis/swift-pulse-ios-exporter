@@ -96,6 +96,7 @@ public enum Capability: String, Sendable, CaseIterable, Codable, Comparable {
     case geozones
     case motionActivity = "motion_activity"
     case pedometer
+    case barometer
     case battery
     case network
     case wifiInfo = "wifi_info"
@@ -112,6 +113,7 @@ public enum Capability: String, Sendable, CaseIterable, Codable, Comparable {
         case .geozones: "Geozone monitoring"
         case .motionActivity: "Motion activity"
         case .pedometer: "Pedometer"
+        case .barometer: "Barometer"
         case .battery: "Battery"
         case .network: "Network path"
         case .wifiInfo: "Current Wi-Fi network"

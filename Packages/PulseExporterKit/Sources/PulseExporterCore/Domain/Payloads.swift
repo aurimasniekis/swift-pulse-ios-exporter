@@ -30,6 +30,8 @@ public struct LocationSamplePayload: Codable, Sendable, Equatable {
     public var producedByAccessory: Bool?
     /// A previously cached reverse-geocoding result attached with explicit provenance (never a fresh lookup).
     public var cachedAddress: AttachedAddress?
+    /// Latest barometer reading at the time of the fix, when barometer logging is enabled. Has its own timestamp.
+    public var barometer: AttachedBarometer?
     public var unavailable: UnavailableReasons?
 
     public init(
@@ -37,7 +39,7 @@ public struct LocationSamplePayload: Codable, Sendable, Equatable {
         ellipsoidalAltitudeM: Double? = nil, verticalAccuracyM: Double? = nil, speedMps: Double? = nil,
         speedAccuracyMps: Double? = nil, courseDeg: Double? = nil, courseAccuracyDeg: Double? = nil, floor: Int? = nil,
         simulatedBySoftware: Bool? = nil, producedByAccessory: Bool? = nil, cachedAddress: AttachedAddress? = nil,
-        unavailable: UnavailableReasons? = nil
+        barometer: AttachedBarometer? = nil, unavailable: UnavailableReasons? = nil
     ) {
         self.trigger = trigger
         self.latitude = latitude
@@ -54,7 +56,40 @@ public struct LocationSamplePayload: Codable, Sendable, Equatable {
         self.simulatedBySoftware = simulatedBySoftware
         self.producedByAccessory = producedByAccessory
         self.cachedAddress = cachedAddress
+        self.barometer = barometer
         self.unavailable = unavailable
+    }
+}
+
+/// A barometer (`CMAltimeter`) reading attached to another event.
+///
+/// - `pressureKpa`: station pressure, not adjusted to sea level.
+/// - `relativeAltitudeM`: change since barometer logging started (the reference resets whenever it restarts, for
+///   example after relaunch), so it is meaningful only between samples from the same `relativeSessionStartedAt`.
+/// - `absoluteAltitudeM`: barometric altitude above sea level, fused by iOS with GPS; only on supported hardware.
+public struct AttachedBarometer: Codable, Sendable, Equatable {
+    public var pressureKpa: Double?
+    public var relativeAltitudeM: Double?
+    public var relativeSessionStartedAt: Date?
+    public var absoluteAltitudeM: Double?
+    public var absoluteAltitudeAccuracyM: Double?
+    public var absoluteAltitudePrecisionM: Double?
+    public var observedAt: Date
+    public var ageS: Double
+
+    public init(
+        pressureKpa: Double? = nil, relativeAltitudeM: Double? = nil, relativeSessionStartedAt: Date? = nil,
+        absoluteAltitudeM: Double? = nil, absoluteAltitudeAccuracyM: Double? = nil,
+        absoluteAltitudePrecisionM: Double? = nil, observedAt: Date, ageS: Double
+    ) {
+        self.pressureKpa = pressureKpa
+        self.relativeAltitudeM = relativeAltitudeM
+        self.relativeSessionStartedAt = relativeSessionStartedAt
+        self.absoluteAltitudeM = absoluteAltitudeM
+        self.absoluteAltitudeAccuracyM = absoluteAltitudeAccuracyM
+        self.absoluteAltitudePrecisionM = absoluteAltitudePrecisionM
+        self.observedAt = observedAt
+        self.ageS = ageS
     }
 }
 
@@ -194,6 +229,28 @@ public struct GeocodedPayload: Codable, Sendable, Equatable {
         self.cacheDistanceM = cacheDistanceM
         self.place = place
         self.resultCount = resultCount
+    }
+}
+
+extension GeocodedPayload {
+    /// Same as the synthesized encoding, except the original event id is lowercase like every `event_id` on the wire
+    /// (JSONEncoder writes UUIDs uppercase), so consumers can join on it directly. Decoding accepts either case.
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(originalEventId.uuidString.lowercased(), forKey: .originalEventId)
+        try c.encode(originalEventType, forKey: .originalEventType)
+        try c.encode(originalOccurredAt, forKey: .originalOccurredAt)
+        try c.encode(sourceLatitude, forKey: .sourceLatitude)
+        try c.encode(sourceLongitude, forKey: .sourceLongitude)
+        try c.encode(sourceHorizontalAccuracyM, forKey: .sourceHorizontalAccuracyM)
+        try c.encode(completedAt, forKey: .completedAt)
+        try c.encode(provider, forKey: .provider)
+        try c.encodeIfPresent(locale, forKey: .locale)
+        try c.encode(cacheStatus, forKey: .cacheStatus)
+        try c.encodeIfPresent(cacheFetchedAt, forKey: .cacheFetchedAt)
+        try c.encodeIfPresent(cacheDistanceM, forKey: .cacheDistanceM)
+        try c.encodeIfPresent(place, forKey: .place)
+        try c.encode(resultCount, forKey: .resultCount)
     }
 }
 
@@ -399,6 +456,13 @@ public struct NetworkPathPayload: Codable, Sendable, Equatable {
     }
 
     public var isSatisfied: Bool { status == "satisfied" }
+
+    // Explicit keys: automatic snake-casing would turn `supportsIPv4` into `supports_i_pv4`.
+    enum CodingKeys: String, CodingKey {
+        case status, interfaces, isExpensive, isConstrained
+        case supportsIPv4 = "supportsIpv4"
+        case supportsIPv6 = "supportsIpv6"
+    }
 }
 
 /// The currently associated Wi-Fi network as reported by `NEHotspotNetwork.fetchCurrent`. Never a scan.

@@ -10,10 +10,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         BackgroundTasks.register { [weak self] in self?.model }
+        // Provisional: scene-based apps report `.background` here even for user launches. `AppModel.start` settles
+        // the real answer once a scene does (or does not) become active. The `.location` launch option is
+        // deprecated in iOS 26, so a system launch is not attributed to a specific service.
         let launchedInBackground = application.applicationState == .background
-        // The `.location` launch option is deprecated in iOS 26; a background launch is reported as such and the
-        // location delegate callbacks deliver whatever woke the app.
-        let reason: String? = launchedInBackground ? "background_launch" : nil
+        let reason: String? = nil
         NotificationCenter.default.addObserver(
             forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main
         ) { [weak self] _ in

@@ -31,7 +31,8 @@ enum BackgroundTasks {
             let success = await model.performBackgroundWork(budget: budget)
             task.setTaskCompleted(success: success)
         }
-        task.expirationHandler = {
+        // Called on a system queue, not the main thread.
+        task.expirationHandler = { @Sendable in
             work.cancel()
             Task { @MainActor in await model.worker?.suspend() }
         }

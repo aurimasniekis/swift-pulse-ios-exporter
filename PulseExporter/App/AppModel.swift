@@ -62,9 +62,10 @@ final class AppModel {
     @ObservationIgnored let backlogBox = BacklogBox()
     @ObservationIgnored let location = LocationProvider()
     @ObservationIgnored let motion = MotionProvider()
+    @ObservationIgnored let barometer = BarometerProvider()
     @ObservationIgnored let device = DeviceStateProvider()
     @ObservationIgnored let network = NetworkPathProvider()
-    @ObservationIgnored let zoneMonitor = GeozoneMonitor()
+    @ObservationIgnored let zoneMonitor = GeozoneMonitor.shared
     @ObservationIgnored let adaptive: AdaptiveProfileController
     @ObservationIgnored var filter: LocationFilter
     @ObservationIgnored var heartbeat: HeartbeatPolicy
@@ -172,7 +173,23 @@ final class AppModel {
         refreshCapabilities()
         if launch.seedDemoData { await seedDemoData() }
         if settings.collectionEnabled, settings.lifecycleEnabled {
-            await record(.appLifecycle(LifecyclePayload(transition: "launch", launchedInBackground: launchedInBackground, launchReason: launchReason)))
+            // A scene-based app is still in the background state during didFinishLaunching even when the user opened
+            // it, so whether this was a background (system) launch is only known once a scene does or does not
+            // become active. Wait briefly for that instead of trusting the launch-time state.
+            let launchedAt = Date()
+            Task {
+                var foreground = isForeground
+                for _ in 0..<30 where !foreground {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    foreground = isForeground
+                }
+                await record(
+                    .appLifecycle(
+                        LifecyclePayload(
+                            transition: "launch", launchedInBackground: !foreground,
+                            launchReason: foreground ? "user" : (launchReason ?? "system"))),
+                    occurredAt: launchedAt)
+            }
         }
         await maybeHeartbeat(trigger: "launch")
         scheduleRefresh()
@@ -347,7 +364,7 @@ final class AppModel {
         }
         if old.collectionEnabled != new.collectionEnabled || old.preset != new.preset || old.custom != new.custom
             || old.backgroundCollection != new.backgroundCollection || old.motionEnabled != new.motionEnabled
-            || old.batteryEnabled != new.batteryEnabled || old.showsBackgroundLocationIndicator != new.showsBackgroundLocationIndicator
+            || old.batteryEnabled != new.batteryEnabled || old.barometerEnabled != new.barometerEnabled || old.showsBackgroundLocationIndicator != new.showsBackgroundLocationIndicator
         {
             applyCollection()
             await reconcileZones()
@@ -394,6 +411,11 @@ final class AppModel {
             MotionProvider.pedometerAvailable
             ? PlatformMapping.motionCapability(available: true, status: MotionProvider.authorization, wanted: settings.pedometerEnabled)
             : .unsupported(reason: "Step counting is not available on this device.")
+        states[.barometer] =
+            BarometerProvider.relativeAvailable
+            ? PlatformMapping.motionCapability(
+                available: true, status: BarometerProvider.authorization, wanted: settings.barometerEnabled)
+            : .unsupported(reason: "This device has no barometer.")
         if settings.batteryEnabled {
             states[.battery] =
                 deviceSnapshot?.batteryPercent == nil && settings.collectionEnabled

@@ -25,16 +25,18 @@ final class LaunchUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ui-skip-onboarding", "-ui-seed-data"]
         app.launch()
-        let status = app.staticTexts["Up to date"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15), "seeded events are delivered through the in-app pipeline")
+        let status = app.descendants(matching: .any)["delivery.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 15))
+        let delivered = expectation(for: NSPredicate(format: "label CONTAINS 'Up to date'"), evaluatedWith: status)
+        wait(for: [delivered], timeout: 15)  // seeded events went through recorder → queue → worker → transport
 
-        app.buttons["Events"].tap()
+        app.buttons["Events"].firstMatch.tap()  // iPad floating tab bar nests two matching buttons
         XCTAssertTrue(app.staticTexts["Counters"].waitForExistence(timeout: 5))
 
-        app.buttons["Map"].tap()
+        app.buttons["Map"].firstMatch.tap()  // iPad floating tab bar nests two matching buttons
         XCTAssertTrue(app.buttons["map.zones"].waitForExistence(timeout: 5))
 
-        app.buttons["Settings"].tap()
+        app.buttons["Settings"].firstMatch.tap()  // iPad floating tab bar nests two matching buttons
         XCTAssertTrue(app.buttons["settings.endpoint"].waitForExistence(timeout: 5))
         app.buttons["settings.endpoint"].tap()
         XCTAssertTrue(app.textFields["endpoint.url"].waitForExistence(timeout: 5))
@@ -46,7 +48,7 @@ final class LaunchUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ui-skip-onboarding"]
         app.launch()
-        app.buttons["Settings"].tap()
+        app.buttons["Settings"].firstMatch.tap()  // iPad floating tab bar nests two matching buttons
         app.buttons["settings.endpoint"].tap()
         let url = app.textFields["endpoint.url"]
         XCTAssertTrue(url.waitForExistence(timeout: 5))

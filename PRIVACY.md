@@ -9,6 +9,7 @@ Pulse Exporter is a tool you point at **your own** Pulse server. The authors do 
 | Precise location samples, visits | Core Location | off until you enable collection |
 | Geozone entry/exit | `CLMonitor` | only for zones you create |
 | Motion activity, step summaries | Core Motion | off |
+| Air pressure, relative and barometric altitude | Core Motion (`CMAltimeter`) | off |
 | Battery level/state, Low Power Mode, thermal state | UIKit / ProcessInfo | on when collecting |
 | Network path (type, expensive, constrained — no addresses) | Network framework | on when collecting |
 | App lifecycle, permission changes, tracking profile changes | the app | on when collecting |

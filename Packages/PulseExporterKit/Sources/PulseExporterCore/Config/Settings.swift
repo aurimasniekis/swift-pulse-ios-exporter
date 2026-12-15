@@ -23,6 +23,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public var motionEnabled = false
     public var pedometerEnabled = false
+    /// Attach barometer readings (pressure, relative and barometric altitude) to location samples. Off by default.
+    public var barometerEnabled = false
     public var batteryEnabled = true
     public var networkEnabled = true
     public var lifecycleEnabled = true
@@ -57,6 +59,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         read(.showsBackgroundLocationIndicator) { s.showsBackgroundLocationIndicator = $0 }
         read(.motionEnabled) { s.motionEnabled = $0 }
         read(.pedometerEnabled) { s.pedometerEnabled = $0 }
+        read(.barometerEnabled) { s.barometerEnabled = $0 }
         read(.batteryEnabled) { s.batteryEnabled = $0 }
         read(.networkEnabled) { s.networkEnabled = $0 }
         read(.lifecycleEnabled) { s.lifecycleEnabled = $0 }
@@ -72,7 +75,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case version, onboardingCompleted, collectionEnabled, uploadPaused, preset, custom, backgroundCollection,
-            adaptive, locationFilter, showsBackgroundLocationIndicator, motionEnabled, pedometerEnabled, batteryEnabled,
+            adaptive, locationFilter, showsBackgroundLocationIndicator, motionEnabled, pedometerEnabled, barometerEnabled, batteryEnabled,
             networkEnabled, lifecycleEnabled, wifiEnabled, heartbeatEnabled, heartbeatIntervalS, geocoding, storage,
             endpoint, deviceLabel
     }

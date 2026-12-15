@@ -50,6 +50,7 @@ extension AppModel {
         guard settings.collectionEnabled else {
             location.stopAll()
             motion.stop()
+            barometer.stop()
             device.stop()
             effectiveProfile = nil
             return
@@ -58,6 +59,7 @@ extension AppModel {
         deviceSnapshot = device.snapshot
         feedAdaptiveFromDevice(device.snapshot)
         if settings.motionEnabled, MotionProvider.activityAvailable { motion.start() } else { motion.stop() }
+        if settings.barometerEnabled, BarometerProvider.relativeAvailable { barometer.start() } else { barometer.stop() }
         adaptive.update { $0.motionAvailable = settings.motionEnabled && MotionProvider.activityAvailable && MotionProvider.authorization == .authorized }
         let profile = configuredProfile
         if effectiveProfile != profile {
@@ -93,7 +95,8 @@ extension AppModel {
             if reading.horizontalAccuracyM >= 0 { adaptive.noteLocation(reading) }
             guard case .accept = filter.evaluate(reading) else { continue }
             let cached = settings.geocoding.enabled ? await geocoding?.cachedAddress(for: reading.coordinate) : nil
-            let payload = PlatformMapping.sample(loc, trigger: trigger, cachedAddress: cached)
+            var payload = PlatformMapping.sample(loc, trigger: trigger, cachedAddress: cached)
+            if settings.barometerEnabled { payload.barometer = barometer.attachment(for: loc.timestamp) }
             lastLocation = payload
             lastLocationAt = loc.timestamp
             trail.append(TrailPoint(coordinate: reading.coordinate, at: loc.timestamp, accuracyM: loc.horizontalAccuracy))

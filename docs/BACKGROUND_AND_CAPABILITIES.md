@@ -9,7 +9,7 @@ guarantees. Nothing here was verified on a physical device as part of developmen
 | Mechanism | Needs | Gives | Limits |
 |---|---|---|---|
 | Standard location updates in background (`allowsBackgroundLocationUpdates`, `UIBackgroundModes: location`) | "Always" + background collection on | Continuous fixes while moving; app keeps running | Battery cost. Auto-pause (when enabled) may stop updates when stationary; iOS can still suspend after long stillness. Blue indicator if enabled |
-| `CLBackgroundActivitySession` | Started in foreground | Makes continuous background collection explicit to the system | Ends if the app is terminated |
+| `CLBackgroundActivitySession` | Started in foreground; only while "Show location indicator" is on | Makes continuous background collection explicit to the system | Always shows the blue location pill; ends if the app is terminated. Not required with "Always" access |
 | `CLServiceSession` | — | Declares required authorization (`whenInUse`/`always`) for the feature | Does not grant permission |
 | Significant-change monitoring | "Always" | Wakes or **relaunches** the app after ~500 m+ movement (cell/Wi-Fi based) | Coarse; typically minutes apart; no relaunch after the user force-quits |
 | Visit monitoring | "Always" | Arrival/departure at places; relaunches the app | Delivered late (often after departure); coarse |

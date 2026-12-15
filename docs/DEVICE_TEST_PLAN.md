@@ -25,4 +25,5 @@ Record device model, iOS version, preset and outcome for each.
 | 17 | Wi-Fi info | Build with entitlement and `PEWiFiInfoEntitled` | `wifi.current` with SSID when joined |
 | 18 | Background refresh | Leave overnight with backlog | Some `device.heartbeat` with `trigger: background_refresh` (not guaranteed) |
 | 19 | Disk/queue limit | Set max events low, collect | New events refused and counted; queue untouched |
+| 21 | Barometer | Enable Settings → Sensors → Barometer, walk up two floors | Location samples carry `barometer` with pressure and `relative_altitude_m` ≈ +6 m |
 | 20 | Delete all data | Settings → Delete all local data | Queue, log, counters, cache, zones cleared |

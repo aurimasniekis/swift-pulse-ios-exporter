@@ -56,6 +56,43 @@ struct EncodingTests {
         #expect(body == expected)
     }
 
+    @Test func geocodedOriginalEventIdIsLowercaseLikeEventId() throws {
+        let original = UUID(uuidString: "41834C2A-37C9-4B72-8753-2D04F9D19D5F")!
+        let payload = GeocodedPayload(
+            originalEventId: original, originalEventType: "location.sample", originalOccurredAt: Date(timeIntervalSince1970: 1_797_000_000),
+            sourceLatitude: 54.9, sourceLongitude: 23.8, sourceHorizontalAccuracyM: 5, completedAt: Date(timeIntervalSince1970: 1_797_000_001),
+            provider: "apple.mapkit.reverse_geocoding", locale: nil, cacheStatus: "miss", place: nil, resultCount: 0)
+        let event = makeEvent(occurredAt: Date(timeIntervalSince1970: 1_797_000_001), type: .locationGeocoded(payload))
+        let body = String(decoding: try PulseEventAdapter.prepare(event, destination: testDestination).body, as: UTF8.self)
+        #expect(body.contains(#""original_event_id":"41834c2a-37c9-4b72-8753-2d04f9d19d5f""#))
+        // Internal storage still round-trips to the same UUID.
+        let decoded = try JSONDecoder().decode(GeocodedPayload.self, from: JSONEncoder().encode(payload))
+        #expect(decoded.originalEventId == original)
+    }
+
+    @Test func networkPathKeysAreReadable() throws {
+        let payload = NetworkPathPayload(
+            status: "satisfied", interfaces: ["wifi"], isExpensive: false, isConstrained: false, supportsIPv4: true,
+            supportsIPv6: false)
+        let event = makeEvent(occurredAt: Date(timeIntervalSince1970: 1_797_000_000), type: .networkPath(payload))
+        let body = String(decoding: try PulseEventAdapter.prepare(event, destination: testDestination).body, as: UTF8.self)
+        #expect(body.contains(#""supports_ipv4":true"#))
+        #expect(body.contains(#""supports_ipv6":false"#))
+        #expect(!body.contains("i_pv"))
+    }
+
+    @Test func barometerAttachmentCarriesItsOwnTimeAndUnitsInKeys() throws {
+        guard case .locationSample(var sample) = sampleLocation() else { Issue.record("not a sample"); return }
+        let observed = Date(timeIntervalSince1970: 1_797_356_700)
+        sample.barometer = AttachedBarometer(
+            pressureKpa: 101.325, relativeAltitudeM: -2.5, relativeSessionStartedAt: observed.addingTimeInterval(-600),
+            absoluteAltitudeM: 31.2, absoluteAltitudeAccuracyM: 3, absoluteAltitudePrecisionM: 0.5, observedAt: observed,
+            ageS: 0.4)
+        let event = makeEvent(occurredAt: observed.addingTimeInterval(0.4), type: .locationSample(sample))
+        let body = String(decoding: try PulseEventAdapter.prepare(event, destination: testDestination).body, as: UTF8.self)
+        #expect(body.contains(#""barometer":{"absolute_altitude_accuracy_m":3,"absolute_altitude_m":31.2,"absolute_altitude_precision_m":0.5,"age_s":0.4,"observed_at":"2026-12-15T17:45:00.000000Z","pressure_kpa":101.325,"relative_altitude_m":-2.5,"relative_session_started_at":"2026-12-15T17:35:00.000000Z"}"#))
+    }
+
     @Test func unavailableMeasurementsAreOmittedNotZero() throws {
         let payload = LocationSamplePayload(
             trigger: "standard", latitude: 1, longitude: 2, horizontalAccuracyM: 65,

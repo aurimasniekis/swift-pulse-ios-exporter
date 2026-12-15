@@ -89,7 +89,19 @@ Each type travels with `Ce-Type: iosexporter.<type>.v1`.
 | `floor` | int? | |
 | `simulated_by_software`, `produced_by_accessory` | bool? | From `CLLocationSourceInformation` |
 | `cached_address` | object? | See [geocoding](GEOCODING.md) |
+| `barometer` | object? | Only with barometer logging on; see below |
 | `unavailable` | object? | |
+
+`barometer` is the latest `CMAltimeter` reading when the fix was recorded. The sensor reports about once a second,
+so readings are attached to location samples instead of being recorded as separate events.
+
+| Field | Type | Notes |
+|---|---|---|
+| `pressure_kpa` | number? | Station pressure (not adjusted to sea level) |
+| `relative_altitude_m` | number? | Height change since `relative_session_started_at`; the reference resets whenever logging restarts (for example after relaunch), so compare only samples with the same session start |
+| `relative_session_started_at` | timestamp? | |
+| `absolute_altitude_m`, `absolute_altitude_accuracy_m`, `absolute_altitude_precision_m` | number? | Barometric altitude above sea level (iOS fuses it with GPS); only on supported devices |
+| `observed_at`, `age_s` | | When the reading was taken; readings older than 2 min are not attached |
 
 **`location.visit`**: a visit from `CLVisit`.
 
@@ -130,7 +142,18 @@ reported as a transition.
 
 ### Motion
 
-**`motion.activity`**: the activity classification changed.
+**`motion.activity`**: the primary activity changed and the new activity has held steady.
+
+Core Motion re-reports its estimate many times a minute; on a still device it alternates between "no classification"
+and "stationary, low confidence" every second or so. The app therefore:
+
+- ignores updates with no classification,
+- records a change of the most specific activity (automotive > cycling > running > walking > stationary > unknown)
+  only after it has held for 20 s, or 60 s while the confidence is low,
+- does not record confidence-only changes.
+
+`occurred_at` is when the new activity first appeared, not when it was confirmed. Adaptive mode uses the same
+stabilized stream.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -193,8 +216,8 @@ describes the network the device is joined to.
 | Field | Type | Notes |
 |---|---|---|
 | `transition` | string | `launch`, `foreground`, `background` or `collection_started` |
-| `launched_in_background` | bool? | |
-| `launch_reason` | string? | |
+| `launched_in_background` | bool? | `true` when no scene became active within 3 s of launch (a system relaunch, e.g. by a location event) |
+| `launch_reason` | string? | `user` or `system`. iOS 26 no longer tells the app which location service woke it |
 
 **`permission.changed`**: a permission changed.
 

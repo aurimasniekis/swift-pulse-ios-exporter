@@ -11,7 +11,7 @@ final class MotionProvider {
         var startDate: Date
     }
 
-    struct PedometerSummary: Sendable {
+    nonisolated struct PedometerSummary: Sendable {
         var steps: Int?
         var distanceM: Double?
         var floorsAscended: Int?
@@ -21,7 +21,8 @@ final class MotionProvider {
     private let activityManager = CMMotionActivityManager()
     private let pedometer = CMPedometer()
     private var running = false
-    private(set) var last: ActivityReading?
+    private var stabilizer = ActivityStabilizer()
+    private var confirmTask: Task<Void, Never>?
 
     var onActivity: ((ActivityReading) -> Void)?
 
@@ -43,6 +44,9 @@ final class MotionProvider {
         guard running else { return }
         activityManager.stopActivityUpdates()
         running = false
+        confirmTask?.cancel()
+        confirmTask = nil
+        stabilizer.reset()
     }
 
     /// Recent history after a background wake, so adaptive mode can react without waiting for new samples.
@@ -50,7 +54,8 @@ final class MotionProvider {
         guard Self.activityAvailable, Self.authorization == .authorized else { return nil }
         return await withCheckedContinuation { continuation in
             activityManager.queryActivityStarting(from: since, to: Date(), to: .main) { activities, _ in
-                let reading = activities?.last.map {
+                // Skip trailing updates without a classification (Core Motion emits many).
+                let reading = activities?.last(where: { !PlatformMapping.activities($0).isEmpty }).map {
                     ActivityReading(
                         activities: PlatformMapping.activities($0), confidence: PlatformMapping.confidence($0.confidence),
                         startDate: $0.startDate)
@@ -63,7 +68,9 @@ final class MotionProvider {
     func pedometerSummary(from start: Date, to end: Date) async -> PedometerSummary? {
         guard Self.pedometerAvailable, CMPedometer.authorizationStatus() == .authorized else { return nil }
         return await withCheckedContinuation { continuation in
-            pedometer.queryPedometerData(from: start, to: end) { data, _ in
+            // CMPedometer calls back on a private background queue: the handler must not be main-actor isolated
+            // (it would trap the runtime's isolation check, as seen on device).
+            pedometer.queryPedometerData(from: start, to: end) { @Sendable data, _ in
                 let summary = data.map {
                     PedometerSummary(
                         steps: $0.numberOfSteps.intValue, distanceM: $0.distance?.doubleValue,
@@ -75,12 +82,27 @@ final class MotionProvider {
     }
 
     private func handle(_ activity: CMMotionActivity) {
-        let reading = ActivityReading(
+        let observation = ActivityObservation(
             activities: PlatformMapping.activities(activity), confidence: PlatformMapping.confidence(activity.confidence),
             startDate: activity.startDate)
-        // Only changes of classification or confidence are interesting.
-        if let last, last.activities == reading.activities, last.confidence == reading.confidence { return }
-        last = reading
-        onActivity?(reading)
+        deliver(stabilizer.offer(observation, at: Date()))
+        scheduleConfirmation()
+    }
+
+    /// Core Motion only calls back on change, so a candidate that simply holds needs a timer to be accepted.
+    private func scheduleConfirmation() {
+        confirmTask?.cancel()
+        guard let due = stabilizer.pendingDue else { return }
+        confirmTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow) + 0.05))
+            guard !Task.isCancelled, let self else { return }
+            self.deliver(self.stabilizer.confirmIfDue(at: Date()))
+            self.scheduleConfirmation()
+        }
+    }
+
+    private func deliver(_ accepted: ActivityObservation?) {
+        guard let accepted else { return }
+        onActivity?(ActivityReading(activities: accepted.activities, confidence: accepted.confidence, startDate: accepted.startDate))
     }
 }
