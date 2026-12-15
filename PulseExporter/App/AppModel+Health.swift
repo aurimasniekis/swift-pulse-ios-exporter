@@ -18,32 +18,26 @@ extension AppModel {
         await syncHealthIfDue()
     }
 
-    func setHealthMetric(_ metric: HealthMetric, selected: Bool) {
+    func setHealthTypes(_ types: [HealthDataType], selected: Bool) {
         update { s in
-            var set = s.selectedHealthMetrics
-            if selected { set.insert(metric) } else { set.remove(metric) }
-            s.selectedHealthMetrics = set
-        }
-    }
-
-    func setHealthMetrics(_ metrics: [HealthMetric], selected: Bool) {
-        update { s in
-            var set = s.selectedHealthMetrics
-            if selected { set.formUnion(metrics) } else { set.subtract(metrics) }
-            s.selectedHealthMetrics = set
+            var set = s.selectedHealthTypes
+            if selected { set.formUnion(types) } else { set.subtract(types) }
+            s.selectedHealthTypes = set
         }
     }
 
     /// Asks only about metrics not asked about before (HealthKit shows nothing when there are none).
     func requestHealthAuthorization() async {
         guard HealthProvider.isAvailable else { return }
-        _ = await health.requestAuthorization(for: settings.selectedHealthMetrics)
+        if let failure = await health.requestAuthorization(for: settings.selectedHealthTypes) {
+            healthStatus = "Health access request failed: \(failure.message)"
+        }
         await refreshHealthAuthorization()
     }
 
     func refreshHealthAuthorization() async {
         guard HealthProvider.isAvailable else { return }
-        healthNeedsAuthorization = await health.needsAuthorizationRequest(for: settings.selectedHealthMetrics)
+        healthNeedsAuthorization = await health.needsAuthorizationRequest(for: settings.selectedHealthTypes)
         refreshCapabilities()
     }
 
@@ -57,8 +51,8 @@ extension AppModel {
         else { return }
         healthSyncInFlight = true
         defer { healthSyncInFlight = false }
-        let metrics = settings.selectedHealthMetrics
-        guard !metrics.isEmpty else {
+        let types = settings.selectedHealthTypes.filter(HealthProvider.isSupported)
+        guard !types.isEmpty else {
             healthStatus = "Choose at least one kind of Health data."
             return
         }
@@ -74,7 +68,7 @@ extension AppModel {
         for day in days {
             let values: [String: Double]
             do {
-                values = try await health.summary(for: day, metrics: metrics, calendar: calendar)
+                values = try await health.summary(for: day, types: types, calendar: calendar)
             } catch {
                 healthStatus = error.message
                 return
@@ -82,7 +76,7 @@ extension AppModel {
             let alreadySent = lastSynced.map { day.key <= $0 } ?? false
             let payload = HealthDailySummaryPayload(
                 date: day.key, timeZone: calendar.timeZone.identifier, dayStart: day.interval.start,
-                dayEnd: day.interval.end, metrics: values, requested: metrics.map(\.rawValue).sorted(),
+                dayEnd: day.interval.end, metrics: values,
                 resent: alreadySent ? true : nil,
                 unavailable: values.isEmpty ? ["metrics": "no_samples_or_read_not_allowed"] : nil)
             switch await record(.healthDailySummary(payload), occurredAt: day.interval.end) {

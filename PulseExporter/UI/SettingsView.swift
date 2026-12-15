@@ -331,7 +331,7 @@ struct SensorSettingsView: View {
                     NavigationLink {
                         HealthMetricsView()
                     } label: {
-                        LabeledContent("Data to include", value: "\(model.settings.selectedHealthMetrics.count) of \(HealthMetric.allCases.count)")
+                        LabeledContent("Data to include", value: "\(model.settings.selectedHealthTypes.count) selected")
                     }
                     .accessibilityIdentifier("health.metrics")
                     LabeledValue(label: "Last day sent", value: model.healthLastSyncedDay ?? "None yet")

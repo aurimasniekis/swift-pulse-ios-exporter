@@ -343,10 +343,8 @@ public struct HealthDailySummaryPayload: Codable, Sendable, Equatable {
     public var timeZone: String
     public var dayStart: Date
     public var dayEnd: Date
-    /// Wire key (unit in the name, see `HealthMetric.fields`) → value.
+    /// Wire key (unit in the name, see `HealthDataType.keys`) → value.
     public var metrics: [String: Double]
-    /// Raw values of the metrics that were requested, so consumers can tell "not selected" from "no data".
-    public var requested: [String]
     /// Set when the day is sent again after already being sent (for example after changing the selection);
     /// consumers should keep the newest summary per `date`.
     public var resent: Bool?
@@ -354,7 +352,7 @@ public struct HealthDailySummaryPayload: Codable, Sendable, Equatable {
     public var unavailable: UnavailableReasons?
 
     public init(
-        date: String, timeZone: String, dayStart: Date, dayEnd: Date, metrics: [String: Double], requested: [String],
+        date: String, timeZone: String, dayStart: Date, dayEnd: Date, metrics: [String: Double],
         resent: Bool? = nil, source: String = "healthkit", unavailable: UnavailableReasons? = nil
     ) {
         self.date = date
@@ -362,7 +360,6 @@ public struct HealthDailySummaryPayload: Codable, Sendable, Equatable {
         self.dayStart = dayStart
         self.dayEnd = dayEnd
         self.metrics = metrics
-        self.requested = requested
         self.resent = resent
         self.source = source
         self.unavailable = unavailable

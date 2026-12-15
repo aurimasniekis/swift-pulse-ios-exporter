@@ -46,15 +46,14 @@ struct HealthSyncTests {
         let payload = HealthDailySummaryPayload(
             date: "2026-12-14", timeZone: "Europe/Vilnius", dayStart: at(2026, 12, 14, 0), dayEnd: at(2026, 12, 15, 0),
             metrics: ["steps": 8421, "distance_walking_running_m": 6120.5, "resting_heart_rate_bpm": 54,
-                      "vo2_max_ml_kg_min": 41.25],
-            requested: ["restingHeartRate", "steps"])
+                      "vo2_max_ml_kg_min": 41.25])
         let event = makeEvent(occurredAt: at(2026, 12, 15, 0), type: .healthDailySummary(payload))
         let body = String(decoding: try PulseEventAdapter.prepare(event, destination: testDestination).body, as: UTF8.self)
         #expect(body.contains(#""type":"health.daily_summary""#))
         #expect(body.contains(#""steps":8421"#))  // whole numbers are sent without ".0"
         #expect(body.contains(#""distance_walking_running_m":6120.5"#))
         #expect(body.contains(#""vo2_max_ml_kg_min":41.25"#))  // keys are not re-cased
-        #expect(body.contains(#""requested":["restingHeartRate","steps"]"#))
+        #expect(!body.contains("requested"))
         #expect(body.contains(#""source":"healthkit""#))
         #expect(!body.contains("resent"))
         #expect(try PulseEventAdapter.prepare(event, destination: testDestination).headers["Ce-Type"] == "iosexporter.health.daily_summary.v1")
@@ -63,20 +62,62 @@ struct HealthSyncTests {
         #expect(try TelemetryEvent.decodeStored(stored).payload == event.payload)
     }
 
-    @Test func everyWireKeyIsUniqueSnakeCaseAndCarriesNoUppercase() {
-        let keys = HealthMetric.allCases.flatMap(\.keys)
+    @Test func catalogKeysAreUniqueSnakeCase() {
+        let keys = HealthCatalog.all.flatMap(\.keys)
+        #expect(keys.count > 300)
         #expect(Set(keys).count == keys.count)
         for key in keys {
             #expect(key.allSatisfy { $0.isLowercase || $0.isNumber || $0 == "_" }, "\(key)")
         }
-        #expect(HealthMetric.allCases.allSatisfy { $0 == .sleep || !$0.fields.isEmpty })
+        #expect(Set(HealthCatalog.all.map(\.identifier)).count == HealthCatalog.all.count)
     }
 
-    @Test func unknownStoredMetricsAreIgnored() throws {
+    @Test func catalogDerivesKeysFromHealthKitUnits() throws {
+        func type(_ id: String) throws -> HealthDataType { try #require(HealthCatalog.byIdentifier[id]) }
+        #expect(try type("HKQuantityTypeIdentifierStepCount").keys == ["step_count"])
+        #expect(try type("HKQuantityTypeIdentifierStepCount").isCount)
+        #expect(try type("HKQuantityTypeIdentifierDistanceWalkingRunning").keys == ["distance_walking_running_m"])
+        #expect(try type("HKQuantityTypeIdentifierHeartRate").keys
+            == ["heart_rate_avg_per_min", "heart_rate_min_per_min", "heart_rate_max_per_min"])
+        #expect(try type("HKQuantityTypeIdentifierVO2Max").keys.first == "vo2_max_avg_ml_kg_min")
+        #expect(try type("HKQuantityTypeIdentifierOxygenSaturation").isPercent)
+        #expect(try type("HKQuantityTypeIdentifierDietaryVitaminB12").keys == ["dietary_vitamin_b12_g"])
+        #expect(try type("HKCategoryTypeIdentifierHeadache").keys
+            == ["headache_count", "headache_duration_min", "headache_max_severity"])
+        #expect(try type("HKCategoryTypeIdentifierMindfulSession").keys == ["mindful_session_count", "mindful_session_duration_min"])
+        #expect(try type("HKCategoryTypeIdentifierSleepAnalysis").keys == SleepAggregator.keys)
+        #expect(try type("HKQuantityTypeIdentifierAppleSleepingWristTemperature").sleepWindow)
+        #expect(try type("HKQuantityTypeIdentifierAppleSleepingWristTemperature").section == .sleep)
+        // Renamed constant: HealthKit's identifier string is still the old one; the key follows the new name.
+        #expect(try type("HKCategoryTypeIdentifierAudioExposureEvent").key == "environmental_audio_exposure_event")
+        #expect(HealthCatalog.all.filter { $0.key == "environmental_audio_exposure_event" }.count == 1)
+        #expect(HealthCatalog.defaults.count == 11)
+    }
+
+    @Test func storedSelectionToleratesUnknownAndOutdatedIdentifiers() {
         var settings = AppSettings()
-        settings.healthMetrics = ["steps", "somethingFromTheFuture", "sleep"]
-        #expect(settings.selectedHealthMetrics == [.steps, .sleep])
-        #expect(AppSettings().selectedHealthMetrics == HealthMetric.defaults)
+        #expect(settings.selectedHealthTypes == HealthCatalog.defaults)
+        settings.healthMetrics = ["HKQuantityTypeIdentifierStepCount", "HKQuantityTypeIdentifierFromTheFuture"]
+        #expect(settings.selectedHealthTypes.map(\.identifier) == ["HKQuantityTypeIdentifierStepCount"])
+        settings.healthMetrics = ["steps", "sleep"]  // names from an earlier build
+        #expect(settings.selectedHealthTypes == HealthCatalog.defaults)
+        settings.healthMetrics = []
+        #expect(settings.selectedHealthTypes.isEmpty)
+    }
+
+    @Test func categoriesCountMergeDurationAndReportSeverity() throws {
+        let headache = try #require(HealthCatalog.byIdentifier["HKCategoryTypeIdentifierHeadache"])
+        let t0 = at(2026, 12, 14, 9)
+        let samples = [
+            CategorySample(start: t0, end: t0.addingTimeInterval(3600), value: 3),  // moderate
+            CategorySample(start: t0.addingTimeInterval(1800), end: t0.addingTimeInterval(5400), value: 2),  // mild, overlaps
+        ]
+        #expect(CategoryAggregator.values(samples, type: headache)
+            == ["headache_count": 2, "headache_duration_min": 90, "headache_max_severity": 2])
+        let handwashing = try #require(HealthCatalog.byIdentifier["HKCategoryTypeIdentifierHandwashingEvent"])
+        let instant = [CategorySample(start: t0, end: t0, value: 0)]
+        #expect(CategoryAggregator.values(instant, type: handwashing) == ["handwashing_event_count": 1])
+        #expect(CategoryAggregator.values([], type: handwashing).isEmpty)
     }
 
     @Test func sleepMergesOverlappingSourcesAndSplitsStages() {

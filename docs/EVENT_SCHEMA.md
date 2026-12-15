@@ -176,7 +176,7 @@ heartbeat, and only when at least 5 minutes have passed.
 
 ### Health
 
-**`health.daily_summary`**: the data the user chose, for one finished local day, read from HealthKit (opt-in).
+**`health.daily_summary`**: the Health data the user chose, for one finished local day, read from HealthKit (opt-in).
 HealthKit merges iPhone, Apple Watch and other apps with the user's source priority, as the Health app does. A day is
 sent once, at the first opportunity after 02:00 the next day (so Apple Watch data has synced), and missed days are
 filled in up to 7 back. `occurred_at` is the end of the day.
@@ -186,54 +186,32 @@ filled in up to 7 back. `occurred_at` is the end of the day.
 | `date` | string | Local calendar day, `yyyy-MM-dd` |
 | `time_zone` | string | Time zone the day was evaluated in |
 | `day_start`, `day_end` | timestamp | 23 or 25 hours apart on daylight-saving changes |
-| `metrics` | object | Key → number, unit in the key (see below). A key is present only when the day had samples |
-| `requested` | string[] | The metrics selected when the summary was made, so "not selected" can be told apart from "no data" |
+| `metrics` | object | Key → number, unit in the key. A key is present only when the day had data for it |
 | `resent` | bool? | `true` when the user sent the day again (for example after selecting more data); keep the newest summary per `date` |
 | `source` | string | `healthkit` |
 | `unavailable` | object? | `{"metrics": "no_samples_or_read_not_allowed"}` when nothing was returned; HealthKit never reveals whether reading was denied |
 
-Sums are totals for the day; `avg`/`min`/`max` are over the day's samples; percentages are 0–100. Counts are whole
-numbers, everything else is rounded to 2 decimals. Sleep and wrist temperature use the window 18:00 the evening
-before until 18:00 on the day, so a night counts toward the morning it ends in (plus that day's naps). Overlapping
-sleep records from several sources are merged, never counted twice; `sleep_asleep_min` is the union of all asleep
-stages.
+Every HealthKit data type in the SDK the app was built with can be selected (about 190; see
+[HEALTH_DATA.md](HEALTH_DATA.md) for each one's keys). Keys are derived from the HealthKit identifier and its
+canonical unit:
 
-| Category | Metric (`requested` value) | Keys in `metrics` |
-|---|---|---|
-| Activity | `steps` | `steps` |
-|  | `distanceWalkingRunning` | `distance_walking_running_m` |
-|  | `distanceCycling` | `distance_cycling_m` |
-|  | `distanceSwimming` | `distance_swimming_m` |
-|  | `flightsClimbed` | `flights_climbed` |
-|  | `activeEnergy` | `active_energy_kcal` |
-|  | `restingEnergy` | `resting_energy_kcal` |
-|  | `exerciseTime` | `exercise_min` |
-|  | `standTime` | `stand_min` |
-| Heart | `heartRate` | `heart_rate_avg_bpm`, `heart_rate_min_bpm`, `heart_rate_max_bpm` |
-|  | `restingHeartRate` | `resting_heart_rate_bpm` |
-|  | `walkingHeartRate` | `walking_heart_rate_avg_bpm` |
-|  | `heartRateVariability` | `hrv_sdnn_avg_ms`, `hrv_sdnn_min_ms`, `hrv_sdnn_max_ms` |
-|  | `heartRateRecovery` | `heart_rate_recovery_1min_bpm` |
-| Respiratory | `respiratoryRate` | `respiratory_rate_avg_brpm`, `respiratory_rate_min_brpm`, `respiratory_rate_max_brpm` |
-|  | `oxygenSaturation` | `oxygen_saturation_avg_pct`, `oxygen_saturation_min_pct` |
-|  | `vo2Max` | `vo2_max_ml_kg_min` (most recent that day) |
-| Sleep | `sleep` | `sleep_asleep_min`, `sleep_in_bed_min`, `sleep_awake_min`, `sleep_core_min`, `sleep_deep_min`, `sleep_rem_min` |
-|  | `wristTemperature` | `sleeping_wrist_temperature_c` (sleep window) |
-| Body (most recent that day) | `bodyMass` | `body_mass_kg` |
-|  | `bodyMassIndex` | `body_mass_index` |
-|  | `bodyFatPercentage` | `body_fat_pct` |
-|  | `leanBodyMass` | `lean_body_mass_kg` |
-| Mobility | `walkingSpeed` | `walking_speed_avg_m_s` |
-|  | `walkingStepLength` | `walking_step_length_avg_m` |
-|  | `walkingAsymmetry` | `walking_asymmetry_avg_pct` |
-|  | `walkingDoubleSupport` | `walking_double_support_avg_pct` |
-|  | `stairAscentSpeed` | `stair_ascent_speed_avg_m_s` |
-|  | `stairDescentSpeed` | `stair_descent_speed_avg_m_s` |
-| Hearing and daylight | `environmentalAudioExposure` | `environmental_audio_avg_dba`, `environmental_audio_max_dba` |
-|  | `headphoneAudioExposure` | `headphone_audio_avg_dba`, `headphone_audio_max_dba` |
-|  | `timeInDaylight` | `time_in_daylight_min` |
+- **Summed types** (steps, distances, energy, nutrition…): `<name>_<unit>`, the day's total, e.g. `step_count`,
+  `distance_walking_running_m`, `active_energy_burned_kcal`, `dietary_protein_g`.
+- **Readings** (heart rate, weight, blood oxygen…): `<name>_avg_<unit>`, `<name>_min_<unit>`, `<name>_max_<unit>`
+  over the day's samples, e.g. `heart_rate_avg_per_min`, `body_mass_max_kg`. Percentages are 0–100 (`_pct`).
+- **Categories** (symptoms, mindful sessions, handwashing, heart notifications…): `<name>_count`, and
+  `<name>_duration_min` when the samples have a duration (overlaps counted once); symptoms add `<name>_max_severity`
+  (0 not present or unspecified, 1 mild, 2 moderate, 3 severe).
+- **Sleep**: `sleep_asleep_min` (union of all asleep stages), `sleep_in_bed_min`, `sleep_awake_min`,
+  `sleep_core_min`, `sleep_deep_min`, `sleep_rem_min`.
+- **Workouts**: `workouts_count`, `workouts_duration_min`, `workouts_active_energy_kcal`, `workouts_distance_m`.
+- **State of mind**: `state_of_mind_count`, `state_of_mind_valence_avg` / `_min` / `_max` (−1 very unpleasant to 1
+  very pleasant).
 
-Values recorded late (for example a watch that syncs days later) are not re-sent automatically.
+Counts are whole numbers; other values are rounded to 6 significant digits. Sleep, sleeping wrist temperature and
+breathing disturbances use the window 18:00 the evening before until 18:00 on the day, so a night counts toward the
+morning it ends in. Overlapping sleep records from several sources are merged, never counted twice. Values recorded
+late (for example a watch that syncs days later) are not re-sent automatically.
 
 Example:
 
@@ -241,9 +219,8 @@ Example:
 "data": {
   "date": "2026-12-14", "time_zone": "Europe/Vilnius",
   "day_start": "2026-12-13T22:00:00.000000Z", "day_end": "2026-12-14T22:00:00.000000Z",
-  "metrics": { "steps": 8421, "distance_walking_running_m": 6120.52, "resting_heart_rate_bpm": 54,
+  "metrics": { "step_count": 8421, "distance_walking_running_m": 6120.52, "resting_heart_rate_avg_per_min": 54,
                "sleep_asleep_min": 431, "sleep_deep_min": 58 },
-  "requested": ["distanceWalkingRunning", "restingHeartRate", "sleep", "steps"],
   "source": "healthkit"
 }
 ```

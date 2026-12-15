@@ -10,7 +10,7 @@ Pulse Exporter is a tool you point at **your own** Pulse server. The authors do 
 | Geozone entry/exit | `CLMonitor` | only for zones you create |
 | Motion activity, step summaries | Core Motion | off |
 | Air pressure, relative and barometric altitude | Core Motion (`CMAltimeter`) | off |
-| Daily values from Apple Health for the data the user selects (activity, heart, respiratory, sleep, body measurements, mobility, hearing and daylight) | HealthKit, read-only | off; Health permission sheet per selected type |
+| Daily values from Apple Health for the data the user selects (any HealthKit type: activity, heart, sleep, vitals, body, nutrition, symptoms, reproductive health, workouts, state of mind…) | HealthKit, read-only | off; Health permission sheet per selected type |
 | Battery level/state, Low Power Mode, thermal state | UIKit / ProcessInfo | on when collecting |
 | Network path (type, expensive, constrained — no addresses) | Network framework | on when collecting |
 | App lifecycle, permission changes, tracking profile changes | the app | on when collecting |

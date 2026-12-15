@@ -27,8 +27,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var barometerEnabled = false
     /// One `health.daily_summary` per finished day from HealthKit. Off by default.
     public var healthDailySummaryEnabled = false
-    /// Raw values of the selected `HealthMetric`s (unknown values from other versions are ignored).
-    public var healthMetrics: [String] = HealthMetric.defaults.map(\.rawValue).sorted()
+    /// HealthKit identifiers of the selected `HealthDataType`s (identifiers this build does not know are ignored).
+    public var healthMetrics: [String] = HealthCatalog.defaults.map(\.identifier).sorted()
     public var batteryEnabled = true
     public var networkEnabled = true
     public var lifecycleEnabled = true
@@ -86,9 +86,13 @@ public struct AppSettings: Codable, Sendable, Equatable {
             endpoint, deviceLabel
     }
 
-    public var selectedHealthMetrics: Set<HealthMetric> {
-        get { Set(healthMetrics.compactMap(HealthMetric.init(rawValue:))) }
-        set { healthMetrics = newValue.map(\.rawValue).sorted() }
+    public var selectedHealthTypes: Set<HealthDataType> {
+        get {
+            let known = healthMetrics.compactMap { HealthCatalog.byIdentifier[$0] }
+            // A non-empty selection that resolves to nothing comes from an older catalog: start from the defaults.
+            return known.isEmpty && !healthMetrics.isEmpty ? HealthCatalog.defaults : Set(known)
+        }
+        set { healthMetrics = newValue.map(\.identifier).sorted() }
     }
 }
 
