@@ -5,17 +5,30 @@ import SwiftUI
 
 struct MapScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
+    // Deliberately no MapKit user-location features (`UserAnnotation`, `MapUserLocationButton`,
+    // `.userLocation` camera): they run MapKit's own location manager, which ignores the app's background-indicator
+    // setting and duplicates the app's tracking. The map shows the app's last recorded fix instead.
+    @State private var position: MapCameraPosition = .automatic
+    @State private var centeredOnce = false
     @State private var editingZone: Geozone?
     @State private var showZones = false
 
     var body: some View {
         Map(position: $position) {
-            UserAnnotation()
             if let loc = model.lastLocation {
-                MapCircle(center: CLLocationCoordinate2D(latitude: loc.latitude, longitude: loc.longitude), radius: max(loc.horizontalAccuracyM, 5))
+                let center = CLLocationCoordinate2D(latitude: loc.latitude, longitude: loc.longitude)
+                MapCircle(center: center, radius: max(loc.horizontalAccuracyM, 5))
                     .foregroundStyle(.blue.opacity(0.12))
                     .stroke(.blue.opacity(0.5), lineWidth: 1)
+                Annotation("Last fix", coordinate: center, anchor: .center) {
+                    Circle()
+                        .fill(.blue)
+                        .frame(width: 14, height: 14)
+                        .overlay(Circle().stroke(.white, lineWidth: 3))
+                        .shadow(radius: 2)
+                        .accessibilityLabel("Last recorded location")
+                }
+                .annotationTitles(.hidden)
             }
             if model.trail.count > 1 {
                 MapPolyline(coordinates: model.trail.map { CLLocationCoordinate2D(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) })
@@ -32,9 +45,24 @@ struct MapScreen: View {
             }
         }
         .mapControls {
-            MapUserLocationButton()
             MapCompass()
             MapScaleView()
+        }
+        .overlay(alignment: .topTrailing) {
+            Button {
+                centerOnLastFix()
+            } label: {
+                Image(systemName: "location.fill")
+                    .padding(10)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.circle)
+            .disabled(model.lastLocation == nil)
+            .accessibilityLabel("Center on last recorded location")
+            .padding()
+        }
+        .onAppear {
+            if !centeredOnce { centerOnLastFix() }
         }
         .safeAreaInset(edge: .bottom) { infoCard }
         .navigationTitle("Map")
@@ -85,6 +113,17 @@ struct MapScreen: View {
         case .inside: return .green
         case .outside: return .orange
         case .unknown: return .purple
+        }
+    }
+
+    private func centerOnLastFix() {
+        guard let loc = model.lastLocation else { return }
+        centeredOnce = true
+        withAnimation {
+            position = .region(
+                MKCoordinateRegion(
+                    center: CLLocationCoordinate2D(latitude: loc.latitude, longitude: loc.longitude),
+                    latitudinalMeters: 1_000, longitudinalMeters: 1_000))
         }
     }
 
