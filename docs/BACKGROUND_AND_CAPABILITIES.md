@@ -1,8 +1,9 @@
 # Background execution and capabilities
 
 iOS decides when this app runs. This document lists the public mechanisms the app uses and what each one actually
-guarantees. Nothing here was verified on a physical device as part of development; see
-[DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md).
+guarantees. Development used an iPhone 15 Pro Max and the iPhone and iPad simulators; behaviour noted as observed on
+the device is marked as such. Long-term background behaviour depends on the device, its usage and the iOS version, so
+check it yourself with [DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md).
 
 ## Mechanisms used
 
@@ -28,8 +29,8 @@ guarantees. Nothing here was verified on a physical device as part of developmen
 ## Geozones: two sources
 
 `CLMonitor` is what wakes or relaunches a suspended app at a zone boundary, but it is a low-power service and can be
-late. On the test iPhone, an exit was reported about 26 minutes after the app's own GPS fixes were already kilometres
-away. So the app also judges zones from every location fix it receives (`ZoneFixClassifier`, core, unit-tested):
+late. On the development iPhone, an exit was reported about 26 minutes after the app's own GPS fixes were already
+kilometres away. So the app also judges zones from every location fix it receives (`ZoneFixClassifier`, core, unit-tested):
 
 - **Inside** when the fix's whole accuracy circle is inside the zone (`distance + accuracy ≤ radius`).
 - **Outside** when the whole circle is beyond the zone plus a margin (`distance − accuracy ≥ radius + max(25 m, 10 % of

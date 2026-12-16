@@ -98,8 +98,10 @@ well below this even while draining a backlog.
 connection-test event, then re-sends the first one to observe `duplicate: true`. It prints the event ids so they can
 be found in Pulse.
 
-*Status:* the live test is implemented, but it has **not yet been run** against a server in this repository's history
-because it needs a token supplied by the operator.
+*Status:* the app itself has delivered events to a Pulse v0.2.2 server from an iPhone (location, motion, pedometer,
+battery, network, geocoding, zone and Health events, including events recorded while the app ran in the background). The
+opt-in `LivePulseTests` suite, which checks `duplicate: true` explicitly, needs a token in the environment and is not
+run in CI.
 
 ## Unverified or open points
 

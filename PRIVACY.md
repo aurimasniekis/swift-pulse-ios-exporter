@@ -15,10 +15,12 @@ Pulse Exporter is a tool you point at **your own** Pulse server. The authors do 
 | Network path (type, expensive, constrained — no addresses) | Network framework | on when collecting |
 | App lifecycle, permission changes, tracking profile changes | the app | on when collecting |
 | Current Wi-Fi SSID/BSSID | NetworkExtension | off; needs entitlement |
-| Address of some locations | Apple MapKit (sends coordinates to Apple) | off; explicit consent |
+| Address of some locations, and nearby place names | Apple MapKit (sends coordinates to Apple) | off; explicit consent |
 | Random installation ID, optional device label, app/OS version, device category | the app | always on events |
 
-No advertising identifier, contacts, photos, health data, microphone, camera, raw accelerometer or Bluetooth data.
+Never collected: advertising identifier, contacts, photos, microphone, camera, raw accelerometer, gyroscope or
+Bluetooth data, and no Health data beyond the daily summary of the types you select (read-only; the app never writes
+to Health).
 
 ## Where data goes
 
@@ -40,8 +42,8 @@ No advertising identifier, contacts, photos, health data, microphone, camera, ra
 `PulseExporter/Resources/PrivacyInfo.xcprivacy` declares:
 - Required-reason APIs: UserDefaults `CA92.1` (app settings), disk space `E174.1` (refuse writes before the disk is full),
   system boot time `35F9.1` (monotonic clock for elapsed-time measurement).
-- Collected data types: precise and coarse location, fitness, device ID, other diagnostic data — not linked, not
-  tracking, purpose App Functionality. Because data goes to a user-operated server rather than the developer, whether
+- Collected data types: precise and coarse location, health, fitness, device ID, other diagnostic data — not linked,
+  not tracking, purpose App Functionality. Because data goes to a user-operated server rather than the developer, whether
   this counts as "collection" for App Store labels is a judgement call for whoever distributes the app; the manifest
   errs on the side of declaring.
 - `NSPrivacyTracking: false`, no tracking domains.

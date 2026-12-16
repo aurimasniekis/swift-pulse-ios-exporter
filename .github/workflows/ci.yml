@@ -8,10 +8,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   core:
     name: Core package (swift test)
     runs-on: macos-26
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -22,6 +27,7 @@ jobs:
   app:
     name: App (iPhone + iPad simulators)
     runs-on: macos-26
+    timeout-minutes: 45
     needs: core
     strategy:
       fail-fast: false

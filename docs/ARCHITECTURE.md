@@ -7,19 +7,23 @@
 │  AppModel (composition root, @Observable) ── AppModel+Collection / +Delivery / +Zones / +Lifecycle│
 │        ▲ callbacks                                                                                │
 │  Sensors: LocationProvider (CLLocationManager, CLServiceSession, CLBackgroundActivitySession)     │
-│           MotionProvider (CMMotionActivityManager, CMPedometer) · DeviceStateProvider             │
-│           NetworkPathProvider (NWPathMonitor) · WiFiInfoProvider · GeozoneMonitor (CLMonitor)     │
-│           MapKitReverseGeocoder (MKReverseGeocodingRequest) · AdaptiveProfileController           │
+│           MotionProvider (CMMotionActivityManager, CMPedometer) · BarometerProvider (CMAltimeter) │
+│           HealthProvider (HealthKit, read-only) · DeviceStateProvider · WiFiInfoProvider          │
+│           NetworkPathProvider (NWPathMonitor) · GeozoneMonitor (CLMonitor)                        │
+│           MapKitReverseGeocoder (MKReverseGeocodingRequest, MKLocalPointsOfInterestRequest)       │
+│           AdaptiveProfileController                                                               │
 │  Security: KeychainSecretStore      BackgroundTasks (BGTaskScheduler)                             │
 └───────────────────────────────────────────┬───────────────────────────────────────────────────────┘
                                             │ value types only (no Apple framework types)
 ┌─────────────────────────── PulseExporterCore (local Swift package) ────────────────────────────────┐
 │ Recording: EventRecorder (actor) · LocationFilter · HeartbeatPolicy · AdaptiveProfileEngine        │
+│            HealthSyncPlanner                                                                       │
+│ Health:    HealthCatalog (generated from the SDK) · Category/Sleep aggregators                     │
 │ Store:     PersistentStack (Core Data, programmatic model, staged migration) · EventStore (actor)   │
 │ Delivery:  DeliveryWorker (actor, single in-flight) · BackoffPolicy · WakeSignal                   │
 │ Pulse:     ConfigurationValidator · PulseEventAdapter · PulseHTTPClient · ResponseClassifier       │
-│ Geocoding: GeocodingCoordinator (actor) · GeocodeCacheStore · SpatialKey                           │
-│ Geozones:  ZoneReconciler · ZoneTransitionDecider · GeozoneStore                                   │
+│ Geocoding: GeocodingCoordinator (actor) · GeocodeCacheStore · SpatialKey · NearbyPlace             │
+│ Geozones:  ZoneReconciler · ZoneFixClassifier · ZoneTransitionDecider · GeozoneStore               │
 │ Diagnostics: Redactor · DiagnosticsReport    Config: AppSettings · SettingsStore · SecretStore     │
 └────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -29,7 +33,8 @@ macOS (`swift test`), so the logic that matters most is covered by fast, determi
 
 - ordering, retries, backoff and failure policy
 - encoding and migrations
-- adaptive rules, geocoding throttling, and zone reconciliation
+- adaptive rules, geocoding throttling and caching, nearby places, and zone reconciliation and detection
+- the Health catalog, day planning and aggregation
 
 The test clock and sleeper are injected, so no test waits for real backoff time.
 
@@ -49,8 +54,13 @@ The test clock and sleeper are injected, so no test waits for real backoff time.
    4. Send.
    5. Classify the response: deliver, retry, dead-letter or block.
    6. Persist the outcome and the delivery log.
-4. Location events that pass the geocoding thresholds are offered to `GeocodingCoordinator`. Its result becomes a
-   separate `location.geocoded` event that goes back through the recorder.
+4. Location events that pass the geocoding thresholds are offered to `GeocodingCoordinator`. Its result (address,
+   nearby places, containing zones) becomes a separate `location.geocoded` event that goes back through the recorder.
+5. Every clear location fix is also checked against the geozones (`ZoneFixClassifier`), alongside `CLMonitor`
+   reports. A crossing becomes one `zone.transition`, from whichever source sees it first.
+6. On the heartbeat and when the app comes to the foreground, `HealthSyncPlanner` decides which finished days are
+   due. `HealthProvider` reads them with HealthKit statistics and sample queries, and each day becomes one
+   `health.daily_summary`.
 
 ## Concurrency
 

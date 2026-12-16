@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/aurimasniekis/swift-pulse-ios-exporter/security/advisories/new
+    about: Please report security problems privately, not as public issues.
+  - name: Pulse server problems
+    url: https://github.com/aurimasniekis/go-pulse/issues
+    about: Problems with the Pulse server itself belong in the go-pulse repository.

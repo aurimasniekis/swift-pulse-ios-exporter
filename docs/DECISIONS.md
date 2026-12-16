@@ -63,6 +63,24 @@ legitimate background execution: location wakes, `beginBackgroundTask` and BGTas
 The deployment target is iOS 26, which provides `MKReverseGeocodingRequest`. `CLGeocoder` is deprecated in 26, so
 there is no fallback path.
 
+## Health: one daily summary, with a catalog generated from the SDK
+
+- **One event per finished local day**, rather than streaming samples. HealthKit merges iPhone, Apple Watch and
+  third-party sources by the user's priority, exactly as the Health app does, only through its statistics queries.
+  Per-sample export would duplicate data across sources, and a watch often syncs hours later. Days are sent after a
+  2-hour settle delay, with up to 7 days of catch-up.
+- **Every HealthKit type in the SDK is selectable.** `scripts/generate-health-catalog.py` reads `HKTypeIdentifiers.h`
+  and writes the Swift catalog and [HEALTH_DATA.md](HEALTH_DATA.md), so keys are derived consistently and new SDK
+  types arrive by re-running the script. Hosted tests check every unit against HealthKit on the device or simulator.
+- **Read-only.** The app never writes to Health and never requests clinical records.
+
+## Geozones: own fixes plus `CLMonitor`
+
+`CLMonitor` alone can report a crossing many minutes late. The app already receives precise fixes while it runs, so it
+judges zones from those too, with a margin against boundary flapping. `CLMonitor` stays, because it is the only
+mechanism that wakes a suspended app at a boundary. See
+[BACKGROUND_AND_CAPABILITIES.md](BACKGROUND_AND_CAPABILITIES.md#geozones-two-sources).
+
 ## No third-party dependencies
 
 The app has no dependencies beyond Apple frameworks. That keeps the supply-chain and privacy surface minimal.

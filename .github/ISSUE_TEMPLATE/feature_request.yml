@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a new data source, event field or improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The problem or use case, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How it could work. For new data, which public Apple API provides it, if you know.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Privacy, battery and background notes
+      description: Anything that affects what is collected, battery use, or what iOS allows in the background.
