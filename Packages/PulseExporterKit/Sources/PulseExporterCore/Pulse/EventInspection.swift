@@ -9,12 +9,59 @@ public enum EventInspection {
         return prettyJSON(body)
     }
 
+    /// Re-indents JSON without parsing values, so every number and string is shown exactly as sent (re-serializing
+    /// would print `54.68566` as `54.685659999999999`). Key order is kept; the wire body is already sorted. Returns nil
+    /// for invalid JSON.
     public static func prettyJSON(_ data: Data) -> String? {
-        guard let object = try? JSONSerialization.jsonObject(with: data),
-            let pretty = try? JSONSerialization.data(
-                withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        else { return nil }
-        return String(decoding: pretty, as: UTF8.self)
+        guard (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) != nil else { return nil }
+        let bytes = Array(String(decoding: data, as: UTF8.self))
+        var out = ""
+        var depth = 0
+        var inString = false
+        var escaped = false
+        func newline() { out += "\n" + String(repeating: "  ", count: depth) }
+        var i = 0
+        while i < bytes.count {
+            let ch = bytes[i]
+            defer { i += 1 }
+            if inString {
+                out.append(ch)
+                if escaped { escaped = false } else if ch == "\\" { escaped = true } else if ch == "\"" { inString = false }
+                continue
+            }
+            switch ch {
+            case "\"":
+                inString = true
+                out.append(ch)
+            case "{", "[":
+                // Keep empty containers on one line.
+                var j = i + 1
+                while j < bytes.count, bytes[j].isWhitespace { j += 1 }
+                if j < bytes.count, bytes[j] == (ch == "{" ? "}" : "]") {
+                    out.append(ch)
+                    out.append(bytes[j])
+                    i = j
+                } else {
+                    out.append(ch)
+                    depth += 1
+                    newline()
+                }
+            case "}", "]":
+                depth -= 1
+                newline()
+                out.append(ch)
+            case ",":
+                out.append(ch)
+                newline()
+            case ":":
+                out += " : "
+            case " ", "\n", "\r", "\t":
+                break
+            default:
+                out.append(ch)
+            }
+        }
+        return out
     }
 
     /// The non-secret headers sent with the event (the credential header is added by the transport and never shown).

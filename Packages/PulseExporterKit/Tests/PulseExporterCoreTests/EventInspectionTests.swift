@@ -17,6 +17,28 @@ struct EventInspectionTests {
         #expect(pretty.contains(#""occurred_at" : "2026-12-15T17:45:01.004809Z""#))
     }
 
+    @Test func prettyJSONKeepsNumbersAndStringsExactlyAsSent() throws {
+        let raw = #"{"a":[],"b":{},"c":[1,2.5,{"d":"x, {y}: \"z\""}],"lat":54.68566,"n":null,"t":true}"#
+        let pretty = try #require(EventInspection.prettyJSON(Data(raw.utf8)))
+        #expect(pretty == """
+            {
+              "a" : [],
+              "b" : {},
+              "c" : [
+                1,
+                2.5,
+                {
+                  "d" : "x, {y}: \\"z\\""
+                }
+              ],
+              "lat" : 54.68566,
+              "n" : null,
+              "t" : true
+            }
+            """)
+        #expect(EventInspection.prettyJSON(Data("{not json".utf8)) == nil)
+    }
+
     @Test func headersNeverIncludeACredential() {
         let event = makeEvent(occurredAt: occurred)
         let names = EventInspection.headers(event).map { $0.name.lowercased() }

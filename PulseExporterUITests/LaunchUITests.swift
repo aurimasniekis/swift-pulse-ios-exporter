@@ -35,7 +35,7 @@ final class LaunchUITests: XCTestCase {
 
         // Events are inspectable: open the newest recorded event and find its JSON body.
         let row = app.buttons.matching(identifier: "event.row").firstMatch
-        if !row.waitForExistence(timeout: 5) { app.swipeUp() }
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         let payload = app.staticTexts["event.payload"]

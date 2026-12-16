@@ -89,6 +89,18 @@ public struct ResolvedPlace: Sendable, Equatable {
     public var fromCache: Bool
     public var forEventId: UUID
 
+    public init(
+        place: GeocodedPlace?, geocodedCoordinate: Coordinate, fetchedAt: Date, provider: String, fromCache: Bool,
+        forEventId: UUID
+    ) {
+        self.place = place
+        self.geocodedCoordinate = geocodedCoordinate
+        self.fetchedAt = fetchedAt
+        self.provider = provider
+        self.fromCache = fromCache
+        self.forEventId = forEventId
+    }
+
     /// Display freshness relative to the current position. A result is "stale" when old or far from the current fix.
     public func freshness(currentCoordinate: Coordinate?, now: Date) -> (distanceM: Double?, ageS: Double, isStale: Bool) {
         let age = max(0, now.timeIntervalSince(fetchedAt))

@@ -493,13 +493,65 @@ final class AppModel {
         resolveEndpoint()
         await recorder.setDestination(currentFingerprint)
         await worker?.configurationChanged()
+        // A short walk through Vilnius old town (public landmarks, synthetic data) ending at Cathedral Square.
         let now = Date()
-        await record(.deviceBattery(BatteryPayload(levelPercent: 80, state: .charging)), occurredAt: now.addingTimeInterval(-60))
-        await record(
-            .locationSample(LocationSamplePayload(trigger: "standard", latitude: 54.6872, longitude: 25.2797, horizontalAccuracyM: 12)),
-            occurredAt: now.addingTimeInterval(-30))
-        trail.append(TrailPoint(coordinate: Coordinate(latitude: 54.6872, longitude: 25.2797), at: now, accuracyM: 12))
-        lastLocation = LocationSamplePayload(trigger: "standard", latitude: 54.6872, longitude: 25.2797, horizontalAccuracyM: 12)
-        lastLocationAt = now.addingTimeInterval(-30)
+        let walk: [(Double, Double)] = [
+            (54.6812, 25.2875), (54.6823, 25.2870), (54.6834, 25.2861), (54.6845, 25.2850), (54.6853, 25.2836),
+            (54.6860, 25.2822), (54.6866, 25.2809), (54.6872, 25.2797),
+        ]
+        await record(.networkPath(NetworkPathPayload(status: "satisfied", interfaces: ["wifi"], isExpensive: false, isConstrained: false)),
+                     occurredAt: now.addingTimeInterval(-600))
+        networkPath = NetworkPathPayload(status: "satisfied", interfaces: ["wifi"], isExpensive: false, isConstrained: false)
+        await record(.deviceBattery(BatteryPayload(levelPercent: 80, state: .charging)), occurredAt: now.addingTimeInterval(-540))
+        await record(.motionActivity(MotionActivityPayload(activities: ["walking"], confidence: "high")), occurredAt: now.addingTimeInterval(-500))
+        lastActivity = MotionProvider.ActivityReading(activities: ["walking"], confidence: "high", startDate: now.addingTimeInterval(-500))
+        lastActivityAt = now.addingTimeInterval(-500)
+        var last: LocationSamplePayload?
+        var lastEventId: UUID?
+        for (i, point) in walk.enumerated() {
+            let at = now.addingTimeInterval(Double(i - walk.count) * 50)
+            let sample = LocationSamplePayload(
+                trigger: "standard", latitude: point.0, longitude: point.1, horizontalAccuracyM: 6, altitudeM: 112.4,
+                verticalAccuracyM: 3, speedMps: 1.4, speedAccuracyMps: 0.4, courseDeg: 330, courseAccuracyDeg: 12)
+            lastEventId = await recordReturningId(.locationSample(sample), occurredAt: at)
+            trail.append(TrailPoint(coordinate: Coordinate(latitude: point.0, longitude: point.1), at: at, accuracyM: 6))
+            last = sample
+            lastLocationAt = at
+        }
+        lastLocation = last
+        let pedometer = PedometerPayload(
+            intervalStart: now.addingTimeInterval(-900), intervalEnd: now, steps: 812, distanceM: 604.2, floorsAscended: 1,
+            floorsDescended: 0, dayStart: Calendar.current.startOfDay(for: now), stepsToday: 6_408, distanceTodayM: 4_871.5)
+        await record(.motionPedometer(pedometer), occurredAt: now)
+        stepsToday = 6_408
+        stepsTodayAt = now
+        let square = Coordinate(latitude: 54.6872, longitude: 25.2797)
+        let place = GeocodedPlace(
+            name: "Cathedral Square", fullAddress: "Katedros a., 01143 Vilnius, Lithuania", shortAddress: "Katedros a., Vilnius",
+            locality: "Vilnius", localityWithContext: "Vilnius, Lithuania", region: "Lithuania", regionCode: "LT",
+            timeZone: "Europe/Vilnius",
+            nearbyPlaces: [
+                NearbyPlace(name: "Vilnius Cathedral", category: "landmark", latitude: 54.68566, longitude: 25.28767, distanceM: 177),
+                NearbyPlace(name: "Gediminas' Tower", category: "castle", latitude: 54.68668, longitude: 25.29073, distanceM: 202),
+                NearbyPlace(name: "Palace of the Grand Dukes", category: "museum", latitude: 54.68562, longitude: 25.28890, distanceM: 213),
+            ])
+        if let lastEventId {
+            await record(
+                .locationGeocoded(GeocodedPayload(
+                    originalEventId: lastEventId, originalEventType: "location.sample", originalOccurredAt: now.addingTimeInterval(-50),
+                    sourceLatitude: square.latitude, sourceLongitude: square.longitude, sourceHorizontalAccuracyM: 6,
+                    completedAt: now, provider: "apple.mapkit.reverse_geocoding", locale: "en_LT", cacheStatus: "miss",
+                    place: place, resultCount: 1)),
+                occurredAt: now)
+            resolvedPlace = ResolvedPlace(
+                place: place, geocodedCoordinate: square, fetchedAt: now, provider: "apple.mapkit.reverse_geocoding",
+                fromCache: false, forEventId: lastEventId)
+        }
+    }
+
+    /// Records an event and returns its id (demo seeding links a geocoded event to its location sample).
+    private func recordReturningId(_ payload: EventPayload, occurredAt: Date) async -> UUID? {
+        if case .stored(let event) = await record(payload, occurredAt: occurredAt) { return event.id }
+        return nil
     }
 }
