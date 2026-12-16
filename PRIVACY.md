@@ -27,6 +27,7 @@ to Health).
 - To the single endpoint you configure, over HTTPS (plain http only for local development hosts when you allow it).
 - To Apple, if you enable reverse geocoding (coordinates only, for the address and, with Nearby places on, the
   nearby points-of-interest search).
+- To Apple, when you search for a place in the zone editor (the text you type and the visible map area).
 - Nowhere else: no analytics, crash reporters, or third-party SDKs.
 
 ## On the device

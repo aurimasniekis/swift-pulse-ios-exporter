@@ -37,6 +37,10 @@ kilometres away. So the app also judges zones from every location fix it receive
   radius)`), so a fix hovering on the boundary does not flap.
 - Fixes worse than 100 m, or anything in between, decide nothing.
 
+Zones can be created anywhere, including places not visited yet. A new or moved zone starts in the `unknown` state:
+its first determination (from a fix or the monitor) is recorded as a baseline without an event, and every crossing
+after that is reported.
+
 Each crossing is reported once, from whichever source sees it first; `zone.transition.detected_by` says which. A monitor
 report that contradicts a clear fix from the last 2 minutes is ignored, and so is one older than the state already
 recorded. When the app is suspended with no location updates, only the monitor can notice a crossing, so its delay

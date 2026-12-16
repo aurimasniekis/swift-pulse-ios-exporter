@@ -26,8 +26,9 @@ Record device model, iOS version, preset and outcome for each.
 | 18 | Background refresh | Leave overnight with backlog | Some `device.heartbeat` with `trigger: background_refresh` (not guaranteed) |
 | 19 | Disk/queue limit | Set max events low, collect | New events refused and counted; queue untouched |
 | 20 | Barometer | Enable Settings → Sensors and events → Barometer, walk up two floors | Location samples carry `barometer` with pressure and `relative_altitude_m` ≈ +6 m |
-| 21 | Zones from fixes | With background collection on, drive out of a zone and back | Exit and enter from the first clear fix (`detected_by: location`, with `distance_m`); no second event when `CLMonitor` reports the same crossing later |
-| 22 | Nearby places | Enable reverse geocoding with Nearby places; stand still outdoors with a precise fix | `location.geocoded` with `place.nearby_places`, closest first, at most 10; none for fixes worse than 50 m |
-| 23 | Health summary | Enable Daily Health summary, grant access to a few types, wait for the next day (or use "Send the last 7 days again") | One `health.daily_summary` per finished day with the selected keys; `resent: true` on re-sent days |
-| 24 | Health denied | Deny Health access for some types | Summary omits them; no error and no zeros (HealthKit never reveals denial) |
-| 25 | Delete all data | Settings → Storage and data → Delete all local data | Queue, log, counters, cache, zones cleared |
+| 21 | Zone placed ahead | Before going somewhere, create a zone there by tapping the map (or searching); then go there | No event when it is created; `zone.transition` enter on arrival |
+| 22 | Zones from fixes | With background collection on, drive out of a zone and back | Exit and enter from the first clear fix (`detected_by: location`, with `distance_m`); no second event when `CLMonitor` reports the same crossing later |
+| 23 | Nearby places | Enable reverse geocoding with Nearby places; stand still outdoors with a precise fix | `location.geocoded` with `place.nearby_places`, closest first, at most 10; none for fixes worse than 50 m |
+| 24 | Health summary | Enable Daily Health summary, grant access to a few types, wait for the next day (or use "Send the last 7 days again") | One `health.daily_summary` per finished day with the selected keys; `resent: true` on re-sent days |
+| 25 | Health denied | Deny Health access for some types | Summary omits them; no error and no zeros (HealthKit never reveals denial) |
+| 26 | Delete all data | Settings → Storage and data → Delete all local data | Queue, log, counters, cache, zones cleared |

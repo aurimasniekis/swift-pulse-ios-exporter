@@ -86,6 +86,15 @@ struct PlatformMappingTests {
         #expect(place.locality == nil)
     }
 
+    @Test func placeSearchResultsKeepNameAndCoordinate() {
+        let item = MKMapItem(location: CLLocation(latitude: 54.6811, longitude: 25.2875), address: nil)
+        item.name = "Old Town Hall"
+        let result = PlaceSearch.result(from: item)
+        #expect(result?.name == "Old Town Hall")
+        #expect(result?.coordinate == Coordinate(latitude: 54.6811, longitude: 25.2875))
+        #expect(result?.subtitle == nil, "no address, so no subtitle")
+    }
+
     @Test func pointsOfInterestKeepNameCategoryAndCoordinate() {
         let item = MKMapItem(location: CLLocation(latitude: 54.6873, longitude: 25.2798), address: nil)
         item.name = "  Caffeine  "

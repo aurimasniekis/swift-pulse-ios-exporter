@@ -6,6 +6,22 @@ The wire format has its own version (`schema_version`, see [docs/EVENT_SCHEMA.md
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- Geozones can be created anywhere, before you visit them: tap **Add zone on the map** and tap the spot, or use
+  **New zone…** (map) or **+** (Settings → Geozones) to search for a place or address, or paste coordinates or a
+  map link (Apple Maps and Google Maps links with a coordinate).
+- The zone editor has a map: tap to move the center of new or existing zones, with the radius shown live. Radius
+  goes up to 5 km in the editor.
+- Tapping a zone's pin on the map opens it for editing.
+- Zones placed on the map get a suggested name from Apple Maps when reverse geocoding is on.
+
+### Changed
+
+- CI actions updated (`actions/checkout` 7, `actions/upload-artifact` 7).
+
 ## [0.1.0] - 2026-12-16
 
 First public release.
@@ -39,5 +55,6 @@ First public release.
 - Dashboard, map with the recorded trail and zones, event inspector with the exact JSON body, settings for every
   source, diagnostics export and local data deletion.
 
-[Unreleased]: https://github.com/aurimasniekis/swift-pulse-ios-exporter/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/aurimasniekis/swift-pulse-ios-exporter/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/aurimasniekis/swift-pulse-ios-exporter/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/aurimasniekis/swift-pulse-ios-exporter/releases/tag/v0.1.0

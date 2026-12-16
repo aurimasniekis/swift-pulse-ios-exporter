@@ -17,10 +17,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/dashboard.png" width="200" alt="Dashboard">
-  <img src="docs/images/map.png" width="200" alt="Map with the recorded trail">
-  <img src="docs/images/events.png" width="200" alt="Event counters and delivery history">
-  <img src="docs/images/event-detail.png" width="200" alt="An event's exact JSON body">
+  <img src="docs/images/dashboard.png" width="160" alt="Dashboard">
+  <img src="docs/images/map.png" width="160" alt="Map with the recorded trail">
+  <img src="docs/images/zone-editor.png" width="160" alt="Placing a geozone on the map">
+  <img src="docs/images/events.png" width="160" alt="Event counters and delivery history">
+  <img src="docs/images/event-detail.png" width="160" alt="An event's exact JSON body">
 </p>
 
 Pulse Exporter is an iPhone and iPad app that records device telemetry with public Apple APIs, keeps it in a durable
@@ -38,8 +39,9 @@ the endpoint you configure.
 
 - **Location**: fixes with accuracy, altitude, speed and course; visits; significant-change wakes; an optional
   barometer reading (pressure and relative altitude) on each fix.
-- **Geozones**: up to 20 circular zones. Entry and exit are detected from the app's own location fixes and from iOS
-  region monitoring (`CLMonitor`), whichever sees the crossing first.
+- **Geozones**: up to 20 circular zones, placed anywhere by tapping the map, searching for a place or pasting
+  coordinates. Entry and exit are detected from the app's own location fixes and from iOS region monitoring
+  (`CLMonitor`), whichever sees the crossing first.
 - **Motion**: activity changes (walking, running, cycling, automotive…) and step, distance and floor summaries,
   including today's totals.
 - **Apple Health**: an optional daily summary of any HealthKit data you choose (about 190 types: activity, heart,

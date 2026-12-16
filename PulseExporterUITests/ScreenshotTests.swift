@@ -27,6 +27,21 @@ final class ScreenshotTests: XCTestCase {
         sleep(3)  // map tiles
         capture(app, "map")
 
+        app.buttons["map.zones"].tap()
+        app.buttons["New zone…"].firstMatch.tap()
+        let search = app.textFields["zone.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        let name = app.textFields["zone.name"]
+        name.tap()
+        name.press(forDuration: 1.0)
+        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        name.typeText("Old Town")
+        search.tap()
+        search.typeText("54.68110, 25.28750\n")
+        sleep(3)  // map tiles
+        capture(app, "zone-editor")
+        app.buttons["Cancel"].firstMatch.tap()
+
         app.buttons["Events"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Counters"].waitForExistence(timeout: 5))
         capture(app, "events")

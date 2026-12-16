@@ -55,6 +55,17 @@ extension AppModel {
         return []
     }
 
+    /// A suggested name for a zone placed on the map: the place's name or short address from Apple Maps. Only when
+    /// reverse geocoding is on, because that is where the user agreed to send coordinates to Apple. Nil otherwise or
+    /// on failure; the name always stays editable.
+    func suggestedZoneName(at coordinate: Coordinate) async -> String? {
+        guard settings.geocoding.enabled, settings.geocoding.privacyAcknowledged else { return nil }
+        guard let places = try? await MapKitReverseGeocoder().reverseGeocode(coordinate, locale: settings.geocoding.locale),
+            let place = places.first
+        else { return nil }
+        return place.name ?? place.shortAddress
+    }
+
     func deleteZone(_ id: UUID) async {
         try? await zoneStore?.delete(id: id)
         zones.removeAll { $0.id == id }
