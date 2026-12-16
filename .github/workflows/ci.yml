@@ -18,7 +18,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | tail -1)"
       - name: Test
@@ -36,7 +36,7 @@ jobs:
           - "platform=iOS Simulator,name=iPhone 17"
           - "platform=iOS Simulator,name=iPad Air 11-inch (M3)"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | tail -1)"
       - name: Build and test
