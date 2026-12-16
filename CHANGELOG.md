@@ -6,7 +6,7 @@ The wire format has its own version (`schema_version`, see [docs/EVENT_SCHEMA.md
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.1.0] - 2026-12-16
 
 First public release.
 
