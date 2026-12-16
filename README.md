@@ -6,7 +6,7 @@ server (`POST /api/v1/publish/{subject}`, backed by NATS JetStream).
 
 - **Telemetry**: location samples, visits, significant-change wakes, geozone entry/exit (`CLMonitor`), motion activity,
   step summaries, battery, Low Power Mode, thermal state, network path, app lifecycle, permission changes, optional
-  current Wi-Fi network, optional reverse-geocoded addresses, an optional daily Apple Health summary, and
+  current Wi-Fi network, optional reverse-geocoded addresses and nearby place names, an optional daily Apple Health summary, and
   opportunistic heartbeats.
 - **Durable offline queue**: Core Data (SQLite) with file protection. Events survive relaunches, are never evicted
   silently, and are delivered at least once.

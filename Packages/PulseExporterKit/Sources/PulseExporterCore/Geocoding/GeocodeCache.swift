@@ -16,6 +16,20 @@ public protocol ReverseGeocoding: Sendable {
     var providerID: String { get }
     /// Returns the places for the coordinate, best first; an empty array means "no result".
     func reverseGeocode(_ coordinate: Coordinate, locale: String?) async throws(GeocodingError) -> [GeocodedPlace]
+    /// Whether `nearbyPlaces` is a real search. Without one, results carry no `nearby_places` at all (unknown),
+    /// rather than an empty list (which would claim there is nothing nearby).
+    var supportsNearbyPlaces: Bool { get }
+    /// Named points of interest within `radiusM` of the coordinate, in any order (distances are computed by the
+    /// caller).
+    func nearbyPlaces(around coordinate: Coordinate, radiusM: Double) async throws(GeocodingError) -> [NearbyPlace]
+}
+
+extension ReverseGeocoding {
+    public var supportsNearbyPlaces: Bool { false }
+
+    public func nearbyPlaces(around coordinate: Coordinate, radiusM: Double) async throws(GeocodingError) -> [NearbyPlace] {
+        []
+    }
 }
 
 public struct GeocodeCacheEntry: Sendable, Equatable {

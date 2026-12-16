@@ -20,6 +20,83 @@ nonisolated final class MapKitReverseGeocoder: ReverseGeocoding {
         }
     }
 
+    var supportsNearbyPlaces: Bool { true }
+
+    /// Points of interest around the coordinate (`MKLocalPointsOfInterestRequest`): shops, cafés, transit, parks…
+    func nearbyPlaces(around coordinate: Coordinate, radiusM: Double) async throws(GeocodingError) -> [NearbyPlace] {
+        do {
+            return try await Self.searchNearby(coordinate, radiusM: radiusM)
+        } catch is CancellationError {
+            throw .cancelled
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    @MainActor
+    private final class SearchBox {
+        var search: MKLocalSearch?
+    }
+
+    @MainActor
+    private static func searchNearby(_ coordinate: Coordinate, radiusM: Double) async throws -> [NearbyPlace] {
+        let request = MKLocalPointsOfInterestRequest(
+            center: CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude), radius: radiusM)
+        let search = MKLocalSearch(request: request)
+        let box = SearchBox()
+        box.search = search
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[NearbyPlace], any Error>) in
+                search.start { response, error in
+                    if let error = error as NSError? {
+                        // MapKit reports "nothing here" as placemarkNotFound.
+                        if error.domain == MKError.errorDomain, error.code == Int(MKError.placemarkNotFound.rawValue) {
+                            continuation.resume(returning: [])
+                        } else {
+                            continuation.resume(throwing: error)
+                        }
+                        return
+                    }
+                    continuation.resume(returning: (response?.mapItems ?? []).compactMap(nearby(from:)))
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in box.search?.cancel() }
+        }
+    }
+
+    /// What MapKit reports as the name of an item that has none ("Unknown Location", localized). Read from MapKit
+    /// itself rather than hard-coded, so it matches whatever language MapKit uses.
+    @MainActor
+    private static let placeholderName = MKMapItem(location: CLLocation(latitude: 0, longitude: 0), address: nil).name
+
+    @MainActor
+    static func nearby(from item: MKMapItem) -> NearbyPlace? {
+        guard let name = item.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+            name != placeholderName
+        else { return nil }
+        let c = item.location.coordinate
+        return NearbyPlace(
+            name: name, category: item.pointOfInterestCategory.map { category($0.rawValue) }, latitude: c.latitude,
+            longitude: c.longitude, distanceM: 0)
+    }
+
+    /// `MKPOICategoryPublicTransport` → `public_transport`; acronyms stay together (`EVCharger` → `ev_charger`,
+    /// `ATM` → `atm`).
+    nonisolated static func category(_ raw: String) -> String {
+        let name = Array(raw.hasPrefix("MKPOICategory") ? String(raw.dropFirst("MKPOICategory".count)) : raw)
+        var out = ""
+        for (i, ch) in name.enumerated() {
+            if ch.isUppercase, i > 0 {
+                let previous = name[i - 1]
+                let nextIsLower = i + 1 < name.count && name[i + 1].isLowercase
+                if previous.isLowercase || previous.isNumber || (previous.isUppercase && nextIsLower) { out.append("_") }
+            }
+            out.append(contentsOf: ch.lowercased())
+        }
+        return out
+    }
+
     /// Holds the in-flight request so cancellation (which arrives on another executor) can reach it on the main actor.
     @MainActor
     private final class RequestBox {

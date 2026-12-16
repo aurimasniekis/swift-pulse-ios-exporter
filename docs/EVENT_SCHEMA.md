@@ -125,8 +125,22 @@ so readings are attached to location samples instead of being recorded as separa
 | `locale` | string? | |
 | `cache_status` | string | `miss` (fresh lookup) or `hit` |
 | `cache_fetched_at`, `cache_distance_m` | ? | Only when `cache_status` is `hit` |
-| `place` | object? | `name`, `full_address`, `short_address`, `locality`, `locality_with_context`, `region`, `region_code`, `time_zone`, each optional. Absent when there were no results |
-| `result_count` | int | |
+| `place` | object? | `name`, `full_address`, `short_address`, `locality`, `locality_with_context`, `region`, `region_code`, `time_zone`, `nearby_places`, each optional. Absent when there was no address and no nearby place; holds only `nearby_places` when places were found but no address |
+| `place.nearby_places` | array? | Named points of interest around the fix, **closest first**, at most 10 by default: `name`, `category` (snake_case, e.g. `cafe`, `public_transport`, `ev_charger`; omitted when MapKit has none), `latitude`, `longitude`, `distance_m` from the source coordinate. Absent when not looked up (turned off, fix worse than 50 m, or the lookup failed); `[]` means none were found within the search radius (150 m by default). These are candidates nearby, not a claim that the device is at one |
+| `result_count` | int | Address results only |
+| `zones` | string[]? | Names of the user's geozones that clearly contain the source coordinate (its whole accuracy circle is inside). Absent when none |
+
+```json
+"place": {
+  "short_address": "Katedros a. 1, Vilnius",
+  "locality": "Vilnius",
+  "nearby_places": [
+    {"name": "Caffeine", "category": "cafe", "latitude": 54.68581, "longitude": 25.28771, "distance_m": 18},
+    {"name": "Katedra", "category": "public_transport", "latitude": 54.68612, "longitude": 25.28655, "distance_m": 64}
+  ]
+},
+"zones": ["Home"]
+```
 
 **`zone.transition`**: a geozone was entered or left.
 
@@ -136,9 +150,12 @@ so readings are attached to location samples instead of being recorded as separa
 | `transition` | string | `enter` or `exit` |
 | `center_latitude`, `center_longitude`, `radius_m` | number | |
 | `previous_state` | string | |
+| `detected_by` | string? | `location`: from the app's own location fixes; `monitor`: from iOS region monitoring (`CLMonitor`). Absent only in events queued by older builds |
+| `distance_m`, `fix_accuracy_m` | number? | Only for `location`: the fix's distance from the zone centre and its horizontal accuracy |
 
-`occurred_at` is the time Core Location reported. The first state determination after a zone is created is never
-reported as a transition.
+`occurred_at` is the time of the fix (`location`) or the time Core Location reported (`monitor`). The first state
+determination after a zone is created is never reported as a transition. Each crossing is reported once, by whichever
+source sees it first: a late monitor report of a crossing already detected from a fix changes nothing.
 
 ### Motion
 

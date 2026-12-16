@@ -25,6 +25,22 @@ guarantees. Nothing here was verified on a physical device as part of developmen
 - audio or VoIP background modes (not legitimate for this purpose),
 - CarPlay or Bluetooth car detection (requires entitlements, or is private).
 
+## Geozones: two sources
+
+`CLMonitor` is what wakes or relaunches a suspended app at a zone boundary, but it is a low-power service and can be
+late. On the test iPhone, an exit was reported about 26 minutes after the app's own GPS fixes were already kilometres
+away. So the app also judges zones from every location fix it receives (`ZoneFixClassifier`, core, unit-tested):
+
+- **Inside** when the fix's whole accuracy circle is inside the zone (`distance + accuracy ≤ radius`).
+- **Outside** when the whole circle is beyond the zone plus a margin (`distance − accuracy ≥ radius + max(25 m, 10 % of
+  radius)`), so a fix hovering on the boundary does not flap.
+- Fixes worse than 100 m, or anything in between, decide nothing.
+
+Each crossing is reported once, from whichever source sees it first; `zone.transition.detected_by` says which. A monitor
+report that contradicts a clear fix from the last 2 minutes is ignored, and so is one older than the state already
+recorded. When the app is suspended with no location updates, only the monitor can notice a crossing, so its delay
+still applies then.
+
 ## What this means in practice
 
 - **App in the foreground:** everything works and updates are immediate.

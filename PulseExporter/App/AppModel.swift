@@ -67,6 +67,8 @@ final class AppModel {
     @ObservationIgnored let motion = MotionProvider()
     @ObservationIgnored let barometer = BarometerProvider()
     @ObservationIgnored var pedometerSummaryInFlight = false
+    /// The latest fix clear enough to judge zones with (see `ZoneFixClassifier`).
+    @ObservationIgnored var lastZoneFix: (coordinate: Coordinate, accuracyM: Double, at: Date)?
     @ObservationIgnored let health = HealthProvider()
     @ObservationIgnored var healthSyncInFlight = false
     /// Last outcome of the daily Health summary, for Settings.
@@ -254,6 +256,9 @@ final class AppModel {
         let geocoding = GeocodingCoordinator(
             geocoder: geocoder, cache: cache, settings: settings.geocoding,
             networkAvailable: { network.isAvailable }, uploadBacklog: { backlogBox.count },
+            zonesContaining: { [weak self] coordinate, accuracy in
+                await self?.zoneNames(containing: coordinate, accuracyM: accuracy) ?? []
+            },
             emit: { [weak self] draft in await self?.recordGeocoded(draft) })
         await geocoding.setStatusObserver { [weak self] status, place in
             Task { @MainActor in

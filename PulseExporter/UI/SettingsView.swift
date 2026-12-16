@@ -401,13 +401,25 @@ struct GeocodingSettingsView: View {
                     }))
                 .accessibilityIdentifier("toggle.geocoding")
             } footer: {
-                Text("Looks up a human-readable address for some recorded locations using Apple Maps. Coordinates are sent to Apple for the lookup. Results are sent to Pulse as separate location.geocoded events; location events are never delayed or changed.")
+                Text("Looks up a human-readable address, and optionally nearby place names, for some recorded locations using Apple Maps. Coordinates are sent to Apple for the lookup. Results are sent to Pulse as separate location.geocoded events; location events are never delayed or changed.")
             }
             if model.settings.geocoding.enabled {
                 Section("When to look up") {
                     Stepper("At most every \(Int(model.settings.geocoding.minIntervalS / 60)) min", value: binding(\.minIntervalS), in: 60...3600, step: 60)
                     Stepper("After moving \(Int(model.settings.geocoding.minDistanceM)) m", value: binding(\.minDistanceM), in: 50...5000, step: 50)
                     Stepper("Only fixes better than \(Int(model.settings.geocoding.maxHorizontalAccuracyM)) m", value: binding(\.maxHorizontalAccuracyM), in: 10...500, step: 10)
+                }
+                Section {
+                    Toggle("Nearby places", isOn: binding(\.nearbyPlacesEnabled))
+                        .accessibilityIdentifier("toggle.nearbyPlaces")
+                    if model.settings.geocoding.nearbyPlacesEnabled {
+                        Stepper("Up to \(model.settings.geocoding.nearbyLimit) closest", value: binding(\.nearbyLimit), in: 1...25)
+                        Stepper("Within \(Int(model.settings.geocoding.nearbyRadiusM)) m", value: binding(\.nearbyRadiusM), in: 50...500, step: 25)
+                    }
+                } header: {
+                    Text("Places")
+                } footer: {
+                    Text("Adds named places around the fix (shops, cafés, stops…), closest first with their distance, to each location.geocoded event. They are candidates, not proof of where you are, so they are only looked up for fixes better than \(Int(model.settings.geocoding.nearbyMaxAccuracyM)) m. Uses the same Apple Maps lookups and cache as addresses.")
                 }
                 Section {
                     Stepper("Keep results \(Int(model.settings.geocoding.cacheTTLHours)) h", value: binding(\.cacheTTLHours), in: 1...168, step: 1)
@@ -454,7 +466,7 @@ struct GeocodingSettingsView: View {
         }
     }
 
-    private func binding(_ keyPath: WritableKeyPath<GeocodingSettings, Double>) -> Binding<Double> {
+    private func binding<T>(_ keyPath: WritableKeyPath<GeocodingSettings, T>) -> Binding<T> {
         Binding(get: { model.settings.geocoding[keyPath: keyPath] }, set: { v in model.update { $0.geocoding[keyPath: keyPath] = v } })
     }
 }

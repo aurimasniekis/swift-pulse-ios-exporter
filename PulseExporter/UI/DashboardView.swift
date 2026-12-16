@@ -201,6 +201,12 @@ struct AddressSummary: View {
             let fresh = resolved.freshness(currentCoordinate: current, now: Date())
             VStack(alignment: .leading, spacing: 2) {
                 Text(line)
+                if let nearby = resolved.place?.nearbyPlaces, !nearby.isEmpty {
+                    Text("Near " + nearby.prefix(3).map { "\($0.name) (\(Format.metres($0.distanceM)))" }.joined(separator: ", "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
                 HStack(spacing: 6) {
                     if resolved.fromCache { StatusBadge(text: "cached", tone: .neutral) }
                     if fresh.isStale { StatusBadge(text: "stale", tone: .warning) }

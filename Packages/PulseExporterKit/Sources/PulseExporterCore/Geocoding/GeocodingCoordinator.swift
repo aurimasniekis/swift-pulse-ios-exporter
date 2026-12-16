@@ -15,8 +15,48 @@ public struct GeocodingSettings: Codable, Sendable, Equatable {
     public var backlogThreshold: Int = 25
     /// BCP 47 locale for results; nil uses the system preference.
     public var locale: String?
+    /// Also look up named points of interest around the coordinate (same throttling and cache as addresses).
+    public var nearbyPlacesEnabled = true
+    /// Search radius around the fix and how many of the closest places to send.
+    public var nearbyRadiusM: Double = 150
+    public var nearbyLimit = 10
+    /// Nearby places mean little for a fuzzy fix: only looked up when the fix is at least this accurate.
+    public var nearbyMaxAccuracyM: Double = 50
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case enabled, privacyAcknowledged, minIntervalS, minDistanceM, maxHorizontalAccuracyM, cacheTTLHours
+        case cacheReuseRadiusM, backlogThreshold, locale, nearbyPlacesEnabled, nearbyRadiusM, nearbyLimit
+        case nearbyMaxAccuracyM
+    }
+
+    /// Tolerates keys missing from settings saved by older builds: defaults are kept for those, so adding a setting
+    /// never resets the user's existing ones.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ apply: (T) -> Void) {
+            if let value = try? c.decodeIfPresent(T.self, forKey: key) { apply(value) }
+        }
+        read(.enabled) { self.enabled = $0 }
+        read(.privacyAcknowledged) { self.privacyAcknowledged = $0 }
+        read(.minIntervalS) { self.minIntervalS = $0 }
+        read(.minDistanceM) { self.minDistanceM = $0 }
+        read(.maxHorizontalAccuracyM) { self.maxHorizontalAccuracyM = $0 }
+        read(.cacheTTLHours) { self.cacheTTLHours = $0 }
+        read(.cacheReuseRadiusM) { self.cacheReuseRadiusM = $0 }
+        read(.backlogThreshold) { self.backlogThreshold = $0 }
+        read(.locale) { self.locale = $0 }
+        read(.nearbyPlacesEnabled) { self.nearbyPlacesEnabled = $0 }
+        read(.nearbyRadiusM) { self.nearbyRadiusM = $0 }
+        read(.nearbyLimit) { self.nearbyLimit = $0 }
+        read(.nearbyMaxAccuracyM) { self.nearbyMaxAccuracyM = $0 }
+    }
+
+    /// Whether a nearby-places lookup applies to a fix of this accuracy.
+    public func wantsNearbyPlaces(accuracyM: Double) -> Bool {
+        nearbyPlacesEnabled && nearbyLimit > 0 && accuracyM >= 0 && accuracyM <= nearbyMaxAccuracyM
+    }
 
     public var cachePolicy: GeocodeCachePolicy {
         GeocodeCachePolicy(ttl: cacheTTLHours * 3600, reuseRadiusM: cacheReuseRadiusM)
@@ -99,6 +139,7 @@ public actor GeocodingCoordinator {
     private let emit: @Sendable (EventDraft) async -> Void
     private let networkAvailable: @Sendable () async -> Bool
     private let uploadBacklog: @Sendable () async -> Int
+    private let zonesContaining: @Sendable (Coordinate, Double) async -> [String]
     private let wake: WakeSignal<Void>
 
     public private(set) var settings: GeocodingSettings
@@ -116,6 +157,7 @@ public actor GeocodingCoordinator {
         geocoder: any ReverseGeocoding, cache: any GeocodeCaching, settings: GeocodingSettings,
         time: any TimeSource = SystemTimeSource(), sleeper: any Sleeper = TaskSleeper(),
         networkAvailable: @escaping @Sendable () async -> Bool, uploadBacklog: @escaping @Sendable () async -> Int,
+        zonesContaining: @escaping @Sendable (Coordinate, Double) async -> [String] = { _, _ in [] },
         emit: @escaping @Sendable (EventDraft) async -> Void
     ) {
         self.geocoder = geocoder
@@ -125,6 +167,7 @@ public actor GeocodingCoordinator {
         self.sleeper = sleeper
         self.networkAvailable = networkAvailable
         self.uploadBacklog = uploadBacklog
+        self.zonesContaining = zonesContaining
         self.emit = emit
         self.wake = WakeSignal(sleeper: sleeper)
         self.status.state = settings.enabled ? .idle : .disabled
@@ -171,7 +214,9 @@ public actor GeocodingCoordinator {
     /// A cached address for a new observation, if one exists within the reuse radius and TTL. Attached with explicit
     /// provenance; never a substitute for an exact lookup.
     public func cachedAddress(for coordinate: Coordinate) async -> AttachedAddress? {
-        guard settings.enabled, let hit = await cacheHit(for: coordinate), let place = hit.entry.place else { return nil }
+        guard settings.enabled, let hit = await cacheHit(for: coordinate), var place = hit.entry.place else { return nil }
+        place.nearbyPlaces = nil  // the address only: nearby places travel in location.geocoded
+        guard !place.isEmpty else { return nil }  // an entry holding nearby places but no address
         let now = time.now()
         return AttachedAddress(
             provider: hit.entry.provider, locale: hit.entry.locale, place: place, fetchedAt: hit.entry.fetchedAt,
@@ -241,8 +286,13 @@ public actor GeocodingCoordinator {
 
     private func process(_ candidate: GeocodeCandidate, generation gen: Int) async {
         let locale = settings.locale
-        // A suitable cached result avoids a network request but is still published with "hit" provenance.
-        if let hit = await cacheHit(for: candidate.coordinate) {
+        // A suitable cached result avoids a network request but is still published with "hit" provenance. An entry
+        // cached before nearby places were looked up is refreshed when this fix qualifies for them.
+        let wantsNearby =
+            geocoder.supportsNearbyPlaces && settings.wantsNearbyPlaces(accuracyM: candidate.horizontalAccuracyM)
+        if let hit = await cacheHit(for: candidate.coordinate),
+            !(wantsNearby && hit.entry.place != nil && hit.entry.place?.nearbyPlaces == nil)
+        {
             guard gen == generation else { return }
             status.cacheHits += 1
             lastLookup = (candidate.coordinate, time.now())
@@ -269,8 +319,23 @@ public actor GeocodingCoordinator {
         case .success(let places):
             throttleBackoff = 0
             lastLookup = (candidate.coordinate, now)
-            let best = places.first(where: { !$0.isEmpty })
+            var best = places.first(where: { !$0.isEmpty })
             if best == nil { status.noResults += 1 }
+            if wantsNearby {
+                do {
+                    let nearby = try await geocoder.nearbyPlaces(
+                        around: candidate.coordinate, radiusM: settings.nearbyRadiusM)
+                    guard gen == generation, settings.enabled else { return }
+                    // Cached in full (closest first); each publication picks the closest to its own fix.
+                    let stored = NearbyPlace.closest(nearby, to: candidate.coordinate, limit: Self.nearbyCacheLimit)
+                    if best == nil, !stored.isEmpty { best = GeocodedPlace() }
+                    best?.nearbyPlaces = stored
+                } catch {
+                    guard gen == generation, settings.enabled else { return }
+                    // The address still counts; nearby places stay nil so a later fix here tries again.
+                    recordFailure("Nearby places: \(Self.describe(error))", at: time.now())
+                }
+            }
             status.lastSuccessAt = now
             try? await cache.store(
                 GeocodeCacheEntry(
@@ -302,18 +367,39 @@ public actor GeocodingCoordinator {
         }
     }
 
+    /// How many nearby places a cache entry keeps (more than are sent, so a slightly different fix still gets its
+    /// own closest ones).
+    static let nearbyCacheLimit = 25
+
+    static func describe(_ error: GeocodingError) -> String {
+        switch error {
+        case .throttled: "rate limited"
+        case .offline: "offline"
+        case .cancelled: "cancelled"
+        case .failed(let message): Redactor.redact(message)
+        }
+    }
+
     private func publishResult(
         candidate: GeocodeCandidate, place: GeocodedPlace?, resultCount: Int, provider: String, locale: String?,
         cacheStatus: String, cacheFetchedAt: Date?, cacheDistance: Double?, geocodedCoordinate: Coordinate,
         fetchedAt: Date
     ) async {
         let completedAt = time.now()
+        var place = place
+        if let nearby = place?.nearbyPlaces {
+            place?.nearbyPlaces =
+                settings.wantsNearbyPlaces(accuracyM: candidate.horizontalAccuracyM)
+                ? NearbyPlace.closest(nearby, to: candidate.coordinate, limit: settings.nearbyLimit) : nil
+        }
+        let zones = await zonesContaining(candidate.coordinate, candidate.horizontalAccuracyM)
         let payload = GeocodedPayload(
             originalEventId: candidate.eventId, originalEventType: candidate.eventType.rawValue,
             originalOccurredAt: candidate.occurredAt, sourceLatitude: candidate.coordinate.latitude,
             sourceLongitude: candidate.coordinate.longitude, sourceHorizontalAccuracyM: candidate.horizontalAccuracyM,
             completedAt: completedAt, provider: provider, locale: locale, cacheStatus: cacheStatus,
-            cacheFetchedAt: cacheFetchedAt, cacheDistanceM: cacheDistance, place: place, resultCount: resultCount)
+            cacheFetchedAt: cacheFetchedAt, cacheDistanceM: cacheDistance, place: place, resultCount: resultCount,
+            zones: zones.isEmpty ? nil : zones)
         latest = ResolvedPlace(
             place: place, geocodedCoordinate: geocodedCoordinate, fetchedAt: fetchedAt, provider: provider,
             fromCache: cacheStatus == "hit", forEventId: candidate.eventId)

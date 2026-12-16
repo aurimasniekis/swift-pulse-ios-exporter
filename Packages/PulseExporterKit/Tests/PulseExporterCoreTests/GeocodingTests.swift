@@ -8,14 +8,28 @@ final class MockGeocoder: ReverseGeocoding {
     let providerID = "test.geocoder"
     private let state = Mutex<(calls: [Coordinate], inFlight: Int, maxInFlight: Int)>(([], 0, 0))
     private let responder: @Sendable (Coordinate, Int) throws(GeocodingError) -> [GeocodedPlace]
+    private let nearby: (@Sendable (Coordinate, Double) throws(GeocodingError) -> [NearbyPlace])?
+    private let nearbyCalls = Mutex<[(Coordinate, Double)]>([])
     private let latency: Duration
 
-    init(latency: Duration = .zero, _ responder: @escaping @Sendable (Coordinate, Int) throws(GeocodingError) -> [GeocodedPlace]) {
+    init(
+        latency: Duration = .zero,
+        nearby: (@Sendable (Coordinate, Double) throws(GeocodingError) -> [NearbyPlace])? = nil,
+        _ responder: @escaping @Sendable (Coordinate, Int) throws(GeocodingError) -> [GeocodedPlace]
+    ) {
         self.responder = responder
+        self.nearby = nearby
         self.latency = latency
     }
 
     var calls: [Coordinate] { state.withLock { $0.calls } }
+    var nearbyLookups: Int { nearbyCalls.withLock { $0.count } }
+    var supportsNearbyPlaces: Bool { nearby != nil }
+
+    func nearbyPlaces(around coordinate: Coordinate, radiusM: Double) async throws(GeocodingError) -> [NearbyPlace] {
+        nearbyCalls.withLock { $0.append((coordinate, radiusM)) }
+        return try nearby?(coordinate, radiusM) ?? []
+    }
     var maxInFlight: Int { state.withLock { $0.maxInFlight } }
 
     func reverseGeocode(_ coordinate: Coordinate, locale: String?) async throws(GeocodingError) -> [GeocodedPlace] {

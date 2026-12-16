@@ -61,21 +61,58 @@ extension AppModel {
         await reconcileZones()
     }
 
+    /// A determination from iOS region monitoring. It can arrive late (observed on device: an exit reported 26
+    /// minutes after the app's own fixes were kilometres away), so it is checked against what the app knows.
     func handleZoneReport(_ report: GeozoneMonitor.Report) async {
         guard let zone = zones.first(where: { $0.monitorIdentifier == report.identifier }) else { return }
         if !report.problems.isEmpty {
             zoneStatuses[zone.id] = .invalid(report.problems.joined(separator: ", ").replacingOccurrences(of: "_", with: " "))
         }
-        let result = ZoneTransitionDecider.apply(report.state, to: zone)
+        // Older than the state the app already holds (e.g. set from a fix meanwhile): nothing new.
+        if let at = zone.lastStateAt, report.date < at, report.state != zone.lastState { return }
+        // A fresh, clear fix that says otherwise wins over a lagging monitor.
+        if let fix = lastZoneFix, Date().timeIntervalSince(fix.at) <= ZoneFixClassifier.freshness {
+            let fixState = ZoneFixClassifier.classify(zone, fix: fix.coordinate, accuracyM: fix.accuracyM).state
+            guard ZoneFixClassifier.acceptsMonitorReport(report.state, recentFix: fixState) else { return }
+        }
+        await applyZoneState(zone.id, report.state, at: report.date, evidence: .monitor)
+    }
+
+    /// Judges every enabled zone against a location fix. Only clear fixes decide (see `ZoneFixClassifier`), so
+    /// transitions are reported as soon as the app sees them instead of waiting for region monitoring.
+    func evaluateZones(with coordinate: Coordinate, accuracyM: Double, at date: Date) async {
+        guard settings.collectionEnabled, accuracyM >= 0, accuracyM <= ZoneFixClassifier.maxAccuracyM else { return }
+        if lastZoneFix.map({ date >= $0.at }) ?? true { lastZoneFix = (coordinate, accuracyM, date) }
+        for id in zones.filter(\.enabled).map(\.id) {
+            // Re-read each time: applying a state awaits, and the zone list may change meanwhile.
+            guard let zone = zones.first(where: { $0.id == id }) else { continue }
+            let (state, distance) = ZoneFixClassifier.classify(zone, fix: coordinate, accuracyM: accuracyM)
+            guard state != .unknown, state != zone.lastState else { continue }
+            if let at = zone.lastStateAt, date < at { continue }  // an older fix never overrides a newer state
+            await applyZoneState(id, state, at: date, evidence: .location(distanceM: distance, accuracyM: accuracyM))
+        }
+    }
+
+    /// Names of enabled zones that clearly contain the coordinate (for `location.geocoded`).
+    func zoneNames(containing coordinate: Coordinate, accuracyM: Double) -> [String] {
+        guard settings.collectionEnabled else { return [] }
+        return zones.filter(\.enabled)
+            .filter { ZoneFixClassifier.classify($0, fix: coordinate, accuracyM: accuracyM).state == .inside }
+            .map(\.name)
+    }
+
+    private func applyZoneState(_ id: UUID, _ state: ZoneState, at date: Date, evidence: ZoneEvidence) async {
+        guard let zone = zones.first(where: { $0.id == id }) else { return }
+        let result = ZoneTransitionDecider.apply(state, to: zone, evidence: evidence)
         if result.newState != zone.lastState {
-            try? await zoneStore?.updateState(id: zone.id, state: result.newState, at: report.date)
-            if let index = zones.firstIndex(where: { $0.id == zone.id }) {
+            if let index = zones.firstIndex(where: { $0.id == id }) {
                 zones[index].lastState = result.newState
-                zones[index].lastStateAt = report.date
+                zones[index].lastStateAt = date
             }
+            try? await zoneStore?.updateState(id: id, state: result.newState, at: date)
         }
         guard settings.collectionEnabled, let transition = result.transition else { return }
         if !isForeground { beginBackgroundDeliveryWindow() }
-        await record(.zoneTransition(transition), occurredAt: report.date)
+        await record(.zoneTransition(transition), occurredAt: date)
     }
 }

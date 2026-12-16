@@ -93,7 +93,11 @@ extension AppModel {
         for loc in locations {
             let reading = PlatformMapping.reading(loc, trigger: trigger)
             if reading.horizontalAccuracyM >= 0 { adaptive.noteLocation(reading) }
-            guard case .accept = filter.evaluate(reading) else { continue }
+            guard case .accept = filter.evaluate(reading) else {
+                // Thinned out for recording, but still good evidence for zones.
+                await evaluateZones(with: reading.coordinate, accuracyM: reading.horizontalAccuracyM, at: loc.timestamp)
+                continue
+            }
             let cached = settings.geocoding.enabled ? await geocoding?.cachedAddress(for: reading.coordinate) : nil
             var payload = PlatformMapping.sample(loc, trigger: trigger, cachedAddress: cached)
             if settings.barometerEnabled { payload.barometer = barometer.attachment(for: loc.timestamp) }
@@ -102,6 +106,7 @@ extension AppModel {
             trail.append(TrailPoint(coordinate: reading.coordinate, at: loc.timestamp, accuracyM: loc.horizontalAccuracy))
             if trail.count > Self.trailCapacity { trail.removeFirst(trail.count - Self.trailCapacity) }
             await record(.locationSample(payload), occurredAt: loc.timestamp)
+            await evaluateZones(with: reading.coordinate, accuracyM: reading.horizontalAccuracyM, at: loc.timestamp)
         }
         await maybeHeartbeat(trigger: "location")
     }

@@ -85,6 +85,22 @@ struct PlatformMappingTests {
         #expect(place.fullAddress == nil)
         #expect(place.locality == nil)
     }
+
+    @Test func pointsOfInterestKeepNameCategoryAndCoordinate() {
+        let item = MKMapItem(location: CLLocation(latitude: 54.6873, longitude: 25.2798), address: nil)
+        item.name = "  Caffeine  "
+        item.pointOfInterestCategory = .publicTransport
+        let place = MapKitReverseGeocoder.nearby(from: item)
+        #expect(place?.name == "Caffeine")
+        #expect(place?.category == "public_transport")
+        #expect(place?.latitude == 54.6873)
+        let unnamed = MKMapItem(location: CLLocation(latitude: 54.6873, longitude: 25.2798), address: nil)
+        #expect(MapKitReverseGeocoder.nearby(from: unnamed) == nil, "places without a name are dropped")
+        #expect(MapKitReverseGeocoder.category(MKPointOfInterestCategory.evCharger.rawValue) == "ev_charger")
+        #expect(MapKitReverseGeocoder.category(MKPointOfInterestCategory.atm.rawValue) == "atm")
+        #expect(MapKitReverseGeocoder.category(MKPointOfInterestCategory.rvPark.rawValue) == "rv_park")
+        #expect(MapKitReverseGeocoder.category(MKPointOfInterestCategory.cafe.rawValue) == "cafe")
+    }
 }
 
 @Suite("Keychain", .serialized)

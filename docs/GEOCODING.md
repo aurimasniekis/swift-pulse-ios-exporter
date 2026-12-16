@@ -19,6 +19,27 @@ Street, house number, postal code and sub-locality are not separate fields in th
 parsed out of the formatted address. Partial results keep whichever fields exist. Empty results produce an event with
 no `place` and `result_count: 0`.
 
+## Nearby places
+
+With **Nearby places** on (Settings → Reverse geocoding → Places, on by default once geocoding is enabled), each
+lookup also runs an `MKLocalPointsOfInterestRequest` around the fix: shops, cafés, transit stops, parks and so on. The
+closest ones (10 by default, 1–25) are added to the event as `place.nearby_places`, sorted by distance from the
+event's coordinate. Each entry carries its own coordinate and distance.
+
+- **Only for precise fixes.** A list of "nearby" places means little for a fuzzy fix, so it is looked up only when
+  the fix is 50 m or better. Otherwise `nearby_places` is absent.
+- **Candidates, not a check-in.** Being 18 m from a café does not mean you are in it. The app reports what is
+  nearby and how far; deciding where you were is up to the consumer.
+- **Same request budget.** It runs under the same thresholds, throttling, offline handling and cache as the address
+  lookup. If it fails, the address is still published, `nearby_places` is absent and the error shows under geocoding
+  status. A later fix in the same place tries again.
+- **Cache.** Up to 25 of the closest places are cached with the address. A cache hit re-sorts them by distance from
+  the new fix before taking the closest 10. Entries cached before this feature existed are refreshed the first time a
+  qualifying fix needs them. Cached addresses attached to `location.sample` (`cached_address`) never carry the list.
+- **Categories** are MapKit's `MKPointOfInterestCategory` in snake_case (`MKPOICategoryEVCharger` → `ev_charger`).
+
+`location.geocoded` also lists `zones`: the names of your geozones that clearly contain the fix.
+
 ## When a lookup happens
 
 `GeocodingCoordinator` (core, unit-tested) runs a lookup only when all of these hold:

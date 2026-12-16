@@ -131,10 +131,15 @@ public struct GeocodedPlace: Codable, Sendable, Equatable {
     /// ISO 3166-1 region/country code as reported by the provider.
     public var regionCode: String?
     public var timeZone: String?
+    /// Points of interest around the geocoded coordinate, closest first. Nil when not looked up (disabled, fix not
+    /// accurate enough, or the lookup failed); empty when there are none nearby. Candidates, not a claim that the
+    /// device is inside any of them.
+    public var nearbyPlaces: [NearbyPlace]?
 
     public init(
         name: String? = nil, fullAddress: String? = nil, shortAddress: String? = nil, locality: String? = nil,
-        localityWithContext: String? = nil, region: String? = nil, regionCode: String? = nil, timeZone: String? = nil
+        localityWithContext: String? = nil, region: String? = nil, regionCode: String? = nil, timeZone: String? = nil,
+        nearbyPlaces: [NearbyPlace]? = nil
     ) {
         self.name = name
         self.fullAddress = fullAddress
@@ -144,8 +149,10 @@ public struct GeocodedPlace: Codable, Sendable, Equatable {
         self.region = region
         self.regionCode = regionCode
         self.timeZone = timeZone
+        self.nearbyPlaces = nearbyPlaces
     }
 
+    /// True when there is no address (nearby places do not count).
     public var isEmpty: Bool {
         [name, fullAddress, shortAddress, locality, localityWithContext, region, regionCode, timeZone]
             .allSatisfy { $0 == nil }
@@ -154,6 +161,39 @@ public struct GeocodedPlace: Codable, Sendable, Equatable {
     /// The best single human-readable line, without inventing anything.
     public var displayLine: String? {
         shortAddress ?? fullAddress ?? name ?? localityWithContext ?? locality
+    }
+}
+
+/// A named point of interest near a geocoded coordinate.
+public struct NearbyPlace: Codable, Sendable, Equatable {
+    public var name: String
+    /// Provider category in snake_case (`cafe`, `restaurant`, `public_transport`…), when known.
+    public var category: String?
+    public var latitude: Double
+    public var longitude: Double
+    /// From the event's source coordinate, rounded to whole metres.
+    public var distanceM: Double
+
+    public init(name: String, category: String?, latitude: Double, longitude: Double, distanceM: Double) {
+        self.name = name
+        self.category = category
+        self.latitude = latitude
+        self.longitude = longitude
+        self.distanceM = distanceM
+    }
+
+    public var coordinate: Coordinate { Coordinate(latitude: latitude, longitude: longitude) }
+
+    /// The `limit` closest places to `origin`, with distances measured from it.
+    public static func closest(_ places: [NearbyPlace], to origin: Coordinate, limit: Int) -> [NearbyPlace] {
+        places.map { place -> NearbyPlace in
+            var copy = place
+            copy.distanceM = place.coordinate.distance(to: origin).rounded()
+            return copy
+        }
+        .sorted { ($0.distanceM, $0.name) < ($1.distanceM, $1.name) }
+        .prefix(max(0, limit))
+        .map { $0 }
     }
 }
 
@@ -208,12 +248,14 @@ public struct GeocodedPayload: Codable, Sendable, Equatable {
     /// Nil when the provider returned no result for the coordinate.
     public var place: GeocodedPlace?
     public var resultCount: Int
+    /// Names of the user's geozones that contain the source coordinate (accounting for its accuracy).
+    public var zones: [String]?
 
     public init(
         originalEventId: UUID, originalEventType: String, originalOccurredAt: Date, sourceLatitude: Double,
         sourceLongitude: Double, sourceHorizontalAccuracyM: Double, completedAt: Date, provider: String,
         locale: String?, cacheStatus: String, cacheFetchedAt: Date? = nil, cacheDistanceM: Double? = nil,
-        place: GeocodedPlace?, resultCount: Int
+        place: GeocodedPlace?, resultCount: Int, zones: [String]? = nil
     ) {
         self.originalEventId = originalEventId
         self.originalEventType = originalEventType
@@ -229,6 +271,7 @@ public struct GeocodedPayload: Codable, Sendable, Equatable {
         self.cacheDistanceM = cacheDistanceM
         self.place = place
         self.resultCount = resultCount
+        self.zones = zones
     }
 }
 
@@ -251,6 +294,7 @@ extension GeocodedPayload {
         try c.encodeIfPresent(cacheDistanceM, forKey: .cacheDistanceM)
         try c.encodeIfPresent(place, forKey: .place)
         try c.encode(resultCount, forKey: .resultCount)
+        try c.encodeIfPresent(zones, forKey: .zones)
     }
 }
 
@@ -266,10 +310,17 @@ public struct ZoneTransitionPayload: Codable, Sendable, Equatable {
     public var radiusM: Double
     /// The previous known state (`inside`/`outside`). Transitions are never emitted from `unknown`.
     public var previousState: String
+    /// `location` (the app's own location fixes) or `monitor` (iOS region monitoring, `CLMonitor`). Nil only in
+    /// events queued by older builds.
+    public var detectedBy: String?
+    /// For `location`: the fix's distance from the zone centre and its horizontal accuracy.
+    public var distanceM: Double?
+    public var fixAccuracyM: Double?
 
     public init(
         zoneId: UUID, zoneName: String, transition: String, centerLatitude: Double, centerLongitude: Double,
-        radiusM: Double, previousState: String
+        radiusM: Double, previousState: String, detectedBy: String? = nil, distanceM: Double? = nil,
+        fixAccuracyM: Double? = nil
     ) {
         self.zoneId = zoneId
         self.zoneName = zoneName
@@ -278,6 +329,9 @@ public struct ZoneTransitionPayload: Codable, Sendable, Equatable {
         self.centerLongitude = centerLongitude
         self.radiusM = radiusM
         self.previousState = previousState
+        self.detectedBy = detectedBy
+        self.distanceM = distanceM
+        self.fixAccuracyM = fixAccuracyM
     }
 }
 
@@ -293,6 +347,9 @@ extension ZoneTransitionPayload {
         try c.encode(centerLongitude, forKey: .centerLongitude)
         try c.encode(radiusM, forKey: .radiusM)
         try c.encode(previousState, forKey: .previousState)
+        try c.encodeIfPresent(detectedBy, forKey: .detectedBy)
+        try c.encodeIfPresent(distanceM, forKey: .distanceM)
+        try c.encodeIfPresent(fixAccuracyM, forKey: .fixAccuracyM)
     }
 }
 

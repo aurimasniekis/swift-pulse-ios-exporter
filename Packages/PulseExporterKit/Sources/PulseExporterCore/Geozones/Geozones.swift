@@ -212,6 +212,50 @@ public enum ZoneReconciler {
 
 /// Turns monitor state reports into transitions. Never emits a transition from `unknown`: the first determination
 /// after adding a zone (or after a reset) only establishes the baseline.
+/// Where a zone determination came from.
+public enum ZoneEvidence: Sendable, Equatable {
+    /// iOS region monitoring (`CLMonitor`): low power, works while the app is suspended, but can lag.
+    case monitor
+    /// A location fix the app received: `distanceM` from the centre, with the fix's horizontal accuracy.
+    case location(distanceM: Double, accuracyM: Double)
+
+    var label: String {
+        switch self {
+        case .monitor: "monitor"
+        case .location: "location"
+        }
+    }
+}
+
+/// Decides inside/outside from a single location fix, only when the fix is clear enough.
+///
+/// - Inside: the whole uncertainty circle is within the zone (`distance + accuracy <= radius`).
+/// - Outside: the whole uncertainty circle is beyond the zone plus a margin (`distance - accuracy >= radius + margin`),
+///   so a fix wandering around the boundary does not flap between states.
+/// - Anything in between, or a fix less accurate than `maxAccuracyM`, says nothing (`unknown`).
+public enum ZoneFixClassifier {
+    public static let maxAccuracyM: Double = 100
+
+    public static func margin(for radiusM: Double) -> Double { max(25, radiusM * 0.1) }
+
+    public static func classify(_ zone: Geozone, fix: Coordinate, accuracyM: Double) -> (state: ZoneState, distanceM: Double) {
+        let distance = Coordinate(latitude: zone.latitude, longitude: zone.longitude).distance(to: fix)
+        guard fix.isValid, accuracyM >= 0, accuracyM <= maxAccuracyM else { return (.unknown, distance) }
+        if distance + accuracyM <= zone.radiusM { return (.inside, distance) }
+        if distance - accuracyM >= zone.radiusM + margin(for: zone.radiusM) { return (.outside, distance) }
+        return (.unknown, distance)
+    }
+
+    /// Whether a monitor report should be applied, given what a recent clear fix says. iOS region monitoring can
+    /// report late; when a fix from the last `freshness` seconds clearly contradicts it, the fix wins.
+    public static let freshness: TimeInterval = 120
+
+    public static func acceptsMonitorReport(_ reported: ZoneState, recentFix: ZoneState?) -> Bool {
+        guard let recentFix, recentFix != .unknown, reported != .unknown else { return true }
+        return recentFix == reported
+    }
+}
+
 public enum ZoneTransitionDecider {
     public struct Result: Sendable, Equatable {
         public var newState: ZoneState
@@ -219,7 +263,7 @@ public enum ZoneTransitionDecider {
         public var transition: ZoneTransitionPayload?
     }
 
-    public static func apply(_ reported: ZoneState, to zone: Geozone) -> Result {
+    public static func apply(_ reported: ZoneState, to zone: Geozone, evidence: ZoneEvidence = .monitor) -> Result {
         guard reported != .unknown, reported != zone.lastState else {
             // Unknown reports keep the last known state; same-state reports are not transitions.
             return Result(newState: reported == .unknown ? zone.lastState : reported, transition: nil)
@@ -232,7 +276,9 @@ public enum ZoneTransitionDecider {
             transition: ZoneTransitionPayload(
                 zoneId: zone.id, zoneName: zone.name, transition: entering ? "enter" : "exit",
                 centerLatitude: zone.latitude, centerLongitude: zone.longitude, radiusM: zone.radiusM,
-                previousState: zone.lastState.label))
+                previousState: zone.lastState.label, detectedBy: evidence.label,
+                distanceM: { if case .location(let d, _) = evidence { d.rounded() } else { nil } }(),
+                fixAccuracyM: { if case .location(_, let a) = evidence { (a * 10).rounded() / 10 } else { nil } }()))
     }
 }
 
