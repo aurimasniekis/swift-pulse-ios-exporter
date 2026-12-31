@@ -11,6 +11,11 @@ The wire format has its own version (`schema_version`, see [docs/EVENT_SCHEMA.md
 - `scripts/testflight.sh` archives a Release build and uploads it to App Store Connect for TestFlight (paid developer
   accounts); the README explains the setup.
 
+### Changed
+
+- Wi-Fi network collection is enabled with one setting, `PULSE_WIFI_INFO = YES` in `Config/Signing.local.xcconfig`,
+  which selects the entitlement and the in-app flag together (previously two separate edits).
+
 ### Fixed
 
 - App Store Connect rejected uploads because the HealthKit capability requires a Health write purpose string. The app

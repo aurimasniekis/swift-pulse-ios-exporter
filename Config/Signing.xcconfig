@@ -10,7 +10,11 @@
 
 PULSE_BUNDLE_ID = io.github.aurimasniekis.PulseExporter
 DEVELOPMENT_TEAM =
-// App entitlements (HealthKit, read-only). Override with Config/PulseExporter-WiFi.entitlements to add Wi-Fi info.
-PULSE_APP_ENTITLEMENTS = Config/PulseExporter.entitlements
+// Current Wi-Fi network (SSID/BSSID). Needs a paid team with the "Access Wi-Fi Information" capability. Set
+// PULSE_WIFI_INFO = YES in Signing.local.xcconfig: it adds the entitlement and makes the in-app toggle available.
+PULSE_WIFI_INFO = NO
+PULSE_ENTITLEMENTS_WIFI_NO = Config/PulseExporter.entitlements
+PULSE_ENTITLEMENTS_WIFI_YES = Config/PulseExporter-WiFi.entitlements
+PULSE_APP_ENTITLEMENTS = $(PULSE_ENTITLEMENTS_WIFI_$(PULSE_WIFI_INFO))
 
 #include? "Signing.local.xcconfig"

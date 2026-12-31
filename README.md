@@ -142,8 +142,9 @@ TestFlight installs and updates the app over the internet, without a cable or th
 <details>
 <summary>Optional: current Wi-Fi network (paid developer account only)</summary>
 
-1. Add `PULSE_APP_ENTITLEMENTS = Config/PulseExporter-WiFi.entitlements` to `Config/Signing.local.xcconfig`.
-2. Set `PEWiFiInfoEntitled` to `true` in `Config/PulseExporter-Info.plist`.
+Add `PULSE_WIFI_INFO = YES` to `Config/Signing.local.xcconfig`. It adds the "Access Wi-Fi Information" entitlement
+(Xcode enables the capability on your App ID) and makes the "Current Wi-Fi network" toggle available in Settings →
+Collection.
 
 </details>
 

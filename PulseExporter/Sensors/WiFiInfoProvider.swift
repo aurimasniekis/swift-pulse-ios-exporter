@@ -4,11 +4,17 @@ import PulseExporterCore
 
 /// Current Wi-Fi network (SSID/BSSID) via `NEHotspotNetwork.fetchCurrent`. This is *not* scanning: iOS only reveals
 /// the network the device is joined to, and only with the "Access Wi-Fi Information" entitlement plus location
-/// permission. The entitlement is optional (paid developer team), so the feature is gated by `PEWiFiInfoEntitled`.
+/// permission. The entitlement is optional (paid developer team), so the feature is gated by `PEWiFiInfoEntitled`
+/// (set from `PULSE_WIFI_INFO` in the xcconfig).
 @MainActor
 enum WiFiInfoProvider {
+    /// `PEWiFiInfoEntitled` is the `PULSE_WIFI_INFO` build setting ("YES"/"NO"); a plain Bool is accepted too.
     static var isEntitled: Bool {
-        (Bundle.main.object(forInfoDictionaryKey: "PEWiFiInfoEntitled") as? Bool) ?? false
+        switch Bundle.main.object(forInfoDictionaryKey: "PEWiFiInfoEntitled") {
+        case let flag as Bool: flag
+        case let text as String: ["yes", "true", "1"].contains(text.lowercased())
+        default: false
+        }
     }
 
     static func current() async -> WiFiPayload {

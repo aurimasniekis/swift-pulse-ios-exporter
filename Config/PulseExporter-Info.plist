@@ -27,7 +27,7 @@
 	<key>NSMotionUsageDescription</key>
 	<string>Motion activity (walking, driving, stationary) and step counts are recorded only if you enable them, and help choose a battery-friendly tracking mode.</string>
 	<key>PEWiFiInfoEntitled</key>
-	<false/>
+	<string>$(PULSE_WIFI_INFO)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

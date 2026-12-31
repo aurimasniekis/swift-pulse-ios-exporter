@@ -22,7 +22,7 @@ Record device model, iOS version, preset and outcome for each.
 | 14 | Locked after reboot | Reboot, do not unlock, move (Always) | No crash; events buffered; after unlock they are stored; loss (if any) counted |
 | 15 | Bad credential | Enter wrong token | Exactly one 401; delivery blocked; no automatic retries |
 | 16 | Endpoint change | Queue events, change URL | Events not sent to new URL until "Send to current endpoint" |
-| 17 | Wi-Fi info | Build with entitlement and `PEWiFiInfoEntitled` | `wifi.current` with SSID when joined |
+| 17 | Wi-Fi info | Build with `PULSE_WIFI_INFO = YES`, enable the toggle | `wifi.current` with SSID when joined |
 | 18 | Background refresh | Leave overnight with backlog | Some `device.heartbeat` with `trigger: background_refresh` (not guaranteed) |
 | 19 | Disk/queue limit | Set max events low, collect | New events refused and counted; queue untouched |
 | 20 | Barometer | Enable Settings → Sensors and events → Barometer, walk up two floors | Location samples carry `barometer` with pressure and `relative_altitude_m` ≈ +6 m |
