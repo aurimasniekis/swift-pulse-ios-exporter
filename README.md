@@ -135,18 +135,6 @@ Your team ID is in Xcode → Settings → Accounts. Then open `PulseExporter.xco
 free Apple ID ("Personal Team"), the app must be re-installed every 7 days.
 
 <details>
-<summary>Optional: TestFlight (paid developer account only)</summary>
-
-TestFlight installs and updates the app over the internet, without a cable or the Mac nearby. Each build lasts 90 days.
-
-1. In [App Store Connect](https://appstoreconnect.apple.com), create an app with your bundle identifier.
-2. Run `scripts/testflight.sh`. It archives a Release build and uploads it, numbering builds by commit count.
-3. When the build has been processed, add yourself as an internal tester under TestFlight and install the app from
-   the TestFlight app on your iPhone.
-
-</details>
-
-<details>
 <summary>Optional: current Wi-Fi network (paid developer account only)</summary>
 
 Add `PULSE_WIFI_INFO = YES` to `Config/Signing.local.xcconfig`. It adds the "Access Wi-Fi Information" entitlement

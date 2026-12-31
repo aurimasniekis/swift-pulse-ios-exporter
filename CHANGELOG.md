@@ -6,6 +6,8 @@ The wire format has its own version (`schema_version`, see [docs/EVENT_SCHEMA.md
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
 ### Added
 
 - Project website (VitePress, GitHub Pages) at <https://aurimasniekis.github.io/swift-pulse-ios-exporter/>. It
@@ -13,7 +15,7 @@ The wire format has its own version (`schema_version`, see [docs/EVENT_SCHEMA.md
 - App Store listing in `docs/APP_STORE.md`, checked by `scripts/check-app-store-metadata.py`;
   `scripts/screenshots.sh` can write full-resolution App Store screenshots (`OUT_DIR`, width `0`).
 - `scripts/testflight.sh` archives a Release build and uploads it to App Store Connect for TestFlight (paid developer
-  accounts); the README explains the setup.
+  accounts).
 
 ### Changed
 
@@ -75,6 +77,7 @@ First public release.
 - Dashboard, map with the recorded trail and zones, event inspector with the exact JSON body, settings for every
   source, diagnostics export and local data deletion.
 
-[Unreleased]: https://github.com/aurimasniekis/swift-pulse-ios-exporter/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/aurimasniekis/swift-pulse-ios-exporter/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/aurimasniekis/swift-pulse-ios-exporter/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/aurimasniekis/swift-pulse-ios-exporter/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/aurimasniekis/swift-pulse-ios-exporter/releases/tag/v0.1.0
