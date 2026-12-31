@@ -1,0 +1,14 @@
+{
+  "name": "pulse-exporter-website",
+  "private": true,
+  "type": "module",
+  "description": "Website for Pulse Exporter for iOS, built with VitePress and published to GitHub Pages.",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

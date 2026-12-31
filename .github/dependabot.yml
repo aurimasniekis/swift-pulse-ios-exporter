@@ -6,3 +6,12 @@ updates:
       interval: monthly
     commit-message:
       prefix: ci
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: build(website)
+    groups:
+      website:
+        patterns: ["*"]

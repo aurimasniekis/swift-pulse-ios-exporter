@@ -1,0 +1,21 @@
+/* Brand colours from the app icon's blue. */
+:root {
+  --vp-c-brand-1: #1a57a6;
+  --vp-c-brand-2: #216dc6;
+  --vp-c-brand-3: #2372cc;
+  --vp-c-brand-soft: rgba(33, 109, 198, 0.14);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #18529f 20%, #3d8ae0);
+  --vp-home-hero-image-background-image: linear-gradient(-45deg, #216dc6 50%, #6fb1ff 50%);
+  --vp-home-hero-image-filter: blur(56px);
+}
+.dark {
+  --vp-c-brand-1: #6fb1ff;
+  --vp-c-brand-2: #4f9bf0;
+  --vp-c-brand-3: #2372cc;
+  --vp-home-hero-name-background: linear-gradient(120deg, #6fb1ff 20%, #a9d0ff);
+}
+.VPHero .image-src {
+  border-radius: 22%;
+  max-width: 220px;
+}

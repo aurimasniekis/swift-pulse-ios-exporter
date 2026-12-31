@@ -1,0 +1,9 @@
+node_modules/
+.vitepress/cache/
+.vitepress/dist/
+# Copied from the repository by .vitepress/config.mts on every build; edit the originals.
+public/
+privacy.md
+security.md
+changelog.md
+docs/

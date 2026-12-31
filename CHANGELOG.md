@@ -8,6 +8,10 @@ The wire format has its own version (`schema_version`, see [docs/EVENT_SCHEMA.md
 
 ### Added
 
+- Project website (VitePress, GitHub Pages) at <https://aurimasniekis.github.io/swift-pulse-ios-exporter/>. It
+  publishes the privacy policy, support page, guides and the existing docs from the same Markdown files.
+- App Store listing in `docs/APP_STORE.md`, checked by `scripts/check-app-store-metadata.py`;
+  `scripts/screenshots.sh` can write full-resolution App Store screenshots (`OUT_DIR`, width `0`).
 - `scripts/testflight.sh` archives a Release build and uploads it to App Store Connect for TestFlight (paid developer
   accounts); the README explains the setup.
 
@@ -18,6 +22,7 @@ The wire format has its own version (`schema_version`, see [docs/EVENT_SCHEMA.md
 
 ### Fixed
 
+- Corrected menu names in the docs (sources, Health and Wi-Fi are under Settings → Sensors and events).
 - App Store Connect rejected uploads because the HealthKit capability requires a Health write purpose string. The app
   still only reads Health data; the new string says so.
 
