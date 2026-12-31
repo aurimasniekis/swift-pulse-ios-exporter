@@ -6,6 +6,16 @@ The wire format has its own version (`schema_version`, see [docs/EVENT_SCHEMA.md
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/testflight.sh` archives a Release build and uploads it to App Store Connect for TestFlight (paid developer
+  accounts); the README explains the setup.
+
+### Fixed
+
+- App Store Connect rejected uploads because the HealthKit capability requires a Health write purpose string. The app
+  still only reads Health data; the new string says so.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
