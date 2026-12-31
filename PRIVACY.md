@@ -30,6 +30,12 @@ to Health).
 - To Apple, when you search for a place in the zone editor (the text you type and the visible map area).
 - Nowhere else: no analytics, crash reporters, or third-party SDKs.
 
+## Health data
+
+- Read only for the data types you select, summarised once a day, and sent only to the endpoint you configure.
+- Never written to Health, never used for advertising or marketing, never sold, and never stored in iCloud.
+- Turning the Health summary off, or removing the app's access in the Health app, stops it at once.
+
 ## On the device
 
 - Queue database in Application Support, `completeUntilFirstUserAuthentication` file protection, excluded from backups.
@@ -48,3 +54,11 @@ to Health).
   this counts as "collection" for App Store labels is a judgement call for whoever distributes the app; the manifest
   errs on the side of declaring.
 - `NSPrivacyTracking: false`, no tracking domains.
+
+## Contact and changes
+
+Questions about privacy: open an issue at <https://github.com/aurimasniekis/swift-pulse-ios-exporter/issues>. Report
+security problems as described in [SECURITY.md](SECURITY.md). Changes to this policy are recorded in the repository's
+history.
+
+Last updated: 31 December 2026.

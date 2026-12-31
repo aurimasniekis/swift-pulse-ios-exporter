@@ -10,6 +10,13 @@
 </p>
 
 <p align="center">
+  <a href="https://aurimasniekis.github.io/swift-pulse-ios-exporter/"><strong>Website</strong></a> ·
+  <a href="https://aurimasniekis.github.io/swift-pulse-ios-exporter/getting-started">Get started</a> ·
+  <a href="https://aurimasniekis.github.io/swift-pulse-ios-exporter/docs/event-schema">Event schema</a> ·
+  <a href="https://aurimasniekis.github.io/swift-pulse-ios-exporter/support">Support</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/aurimasniekis/swift-pulse-ios-exporter/actions/workflows/ci.yml"><img src="https://github.com/aurimasniekis/swift-pulse-ios-exporter/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/iOS%20%7C%20iPadOS-26.0%2B-blue" alt="iOS and iPadOS 26.0+">
   <img src="https://img.shields.io/badge/Swift-6-orange" alt="Swift 6">
@@ -144,7 +151,7 @@ TestFlight installs and updates the app over the internet, without a cable or th
 
 Add `PULSE_WIFI_INFO = YES` to `Config/Signing.local.xcconfig`. It adds the "Access Wi-Fi Information" entitlement
 (Xcode enables the capability on your App ID) and makes the "Current Wi-Fi network" toggle available in Settings →
-Collection.
+Sensors and events.
 
 </details>
 

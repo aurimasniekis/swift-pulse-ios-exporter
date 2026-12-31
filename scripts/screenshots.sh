@@ -2,9 +2,11 @@
 # Regenerates the README screenshots in docs/images from the app's demo data (no network, no permissions).
 #
 #   scripts/screenshots.sh ["iPhone 17"] [width]
+#   OUT_DIR=build/app-store/iphone scripts/screenshots.sh "iPhone 18 Pro Max" 0
 #
 # Runs PulseExporterUITests/ScreenshotTests on the given simulator, exports the attachments from the result bundle and
-# scales them to the given width (default 400 px).
+# scales them to the given width (default 400 px; 0 keeps the simulator's full resolution, as App Store Connect needs).
+# Images go to docs/images unless OUT_DIR is set.
 set -euo pipefail
 
 DEVICE="${1:-iPhone 17}"
@@ -36,18 +38,21 @@ TEST_RUNNER_PULSE_SCREENSHOTS=1 xcodebuild test \
 
 xcrun xcresulttool export attachments --path "$WORK/result.xcresult" --output-path "$WORK/attachments" >/dev/null
 
-mkdir -p "$ROOT/docs/images"
-python3 - "$WORK/attachments" "$ROOT/docs/images" <<'PY'
+OUT="${OUT_DIR:-$ROOT/docs/images}"
+mkdir -p "$OUT"
+python3 - "$WORK/attachments" "$OUT" <<'PY'
 import json, os, re, shutil, sys
 src, dst = sys.argv[1], sys.argv[2]
 for test in json.load(open(os.path.join(src, "manifest.json"))):
     for a in test.get("attachments", []):
         name = re.sub(r"_\d+_[0-9A-F-]+$", "", a["suggestedHumanReadableName"].rsplit(".", 1)[0])
         shutil.copy(os.path.join(src, a["exportedFileName"]), os.path.join(dst, f"{name}.png"))
-        print(f"docs/images/{name}.png")
+        print(os.path.join(dst, f"{name}.png"))
 PY
 
-for f in "$ROOT"/docs/images/*.png; do
-  [ "$(basename "$f")" = "icon.png" ] && continue
-  sips --resampleWidth "$WIDTH" "$f" >/dev/null
-done
+if [ "$WIDTH" != 0 ]; then
+  for f in "$OUT"/*.png; do
+    [ "$(basename "$f")" = "icon.png" ] && continue
+    sips --resampleWidth "$WIDTH" "$f" >/dev/null
+  done
+fi
